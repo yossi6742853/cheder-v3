@@ -78,13 +78,37 @@
         '<td>' + esc(s.parent_name) + '</td>' +
         '<td>' + (s.parent_phone ? '<a href="tel:' + esc(s.parent_phone) + '">' + esc(s.parent_phone) + '</a>' : '') + '</td>' +
         '<td><span class="chip ' + (s.status === 'פעיל' ? 'ok' : 'off') + '">' + esc(s.status || '') + '</span></td>' +
-        '<td class="row-act"><button class="mini" data-edit="' + s.id + '" title="עריכה"><i class="bi bi-pencil"></i></button>' +
+        '<td class="row-act"><button class="mini" data-view="' + s.id + '" title="פרטים"><i class="bi bi-eye"></i></button>' +
+        '<button class="mini" data-edit="' + s.id + '" title="עריכה"><i class="bi bi-pencil"></i></button>' +
         '<button class="mini danger" data-del="' + s.id + '" title="מחיקה"><i class="bi bi-trash"></i></button></td>' +
         '</tr>').join('');
       page.querySelector('#stuCount').textContent = rows.length + ' מתוך ' + students.length + ' תלמידים';
       page.querySelector('#stuEmpty').hidden = rows.length > 0;
+      body.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => openDetail(students.find(s => s.id == b.dataset.view))));
       body.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openForm(students.find(s => s.id == b.dataset.edit))));
       body.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => del(students.find(s => s.id == b.dataset.del))));
+    }
+
+    function openDetail(s) {
+      if (!s) return;
+      const row = (lbl, val) => val ? '<div class="det-row"><span class="det-lbl">' + lbl + '</span><span class="det-val">' + esc(val) + '</span></div>' : '';
+      const body =
+        '<div class="det-head"><span class="ava lg">' + esc((s.name || '?').slice(0, 2)) + '</span>' +
+        '<div><div class="det-name">' + esc(s.name) + '</div>' +
+        '<span class="chip ' + (s.status === 'פעיל' ? 'ok' : 'off') + '">' + esc(s.status || '') + '</span></div></div>' +
+        '<div class="det-grid">' +
+          row('כיתה', classNameOf(classes, s.class_id)) +
+          row('שם הורה', s.parent_name) +
+          row('טלפון', s.parent_phone) +
+          row('הערות', s.notes) +
+        '</div>' +
+        '<div class="det-actions">' +
+          '<button class="btn-ghost sm" data-go="behavior"><i class="bi bi-clipboard-check"></i> התנהגות</button>' +
+          '<button class="btn-ghost sm" data-go="attendance"><i class="bi bi-calendar-check"></i> נוכחות</button>' +
+          '<button class="btn-ghost sm" data-go="tests"><i class="bi bi-card-checklist"></i> מבחנים</button>' +
+        '</div>';
+      const m = window.UI.modal({ title: 'כרטיס תלמיד', bodyHTML: body });
+      m.el.querySelectorAll('[data-go]').forEach(btn => btn.addEventListener('click', () => { m.close(); showPage(btn.dataset.go); }));
     }
 
     function openForm(existing) {
