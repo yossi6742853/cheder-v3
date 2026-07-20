@@ -34,10 +34,16 @@
       return;
     }
     async function load() {
-      const { data: form } = await sb.from('forms').select('id,title,body').eq('id', fid).single();
-      if (!form) { content.innerHTML = '<h2>הטופס לא נמצא</h2>'; return; }
-      let resp = null;
-      if (token) { const r = await sb.from('form_responses').select('*').eq('form_id', fid).eq('token', token).maybeSingle(); resp = r.data; }
+      // גישה מאובטחת דרך RPC (SECURITY DEFINER) — לפי טוקן אישי, או לפי מזהה טופס לקישור כללי.
+      let form = null, resp = null;
+      if (token) {
+        const { data } = await sb.rpc('get_signing', { p_token: token });
+        if (data && data[0]) { const d = data[0]; form = { title: d.title, body: d.body }; resp = { status: d.status, signer_name: d.signer_name, signed_at: d.signed_at }; }
+      } else {
+        const { data } = await sb.rpc('get_form', { p_form_id: Number(fid) });
+        if (data && data[0]) form = { title: data[0].title, body: data[0].body };
+      }
+      if (!form) { content.innerHTML = '<h2>הטופס לא נמצא</h2><p>ייתכן שהקישור אינו תקין או שהטופס הוסר.</p>'; return; }
       render(form, resp);
     }
     function render(form, resp) {
@@ -52,14 +58,13 @@
       const btn = document.getElementById('signBtn');
       if (btn) btn.addEventListener('click', async () => {
         const name = document.getElementById('sname').value.trim();
-        if (!name) { alert('נא להזין שם'); return; }
+        if (name.length < 2) { alert('נא להזין שם מלא'); return; }
         btn.disabled = true;
-        const patch = { status: 'signed', signer_name: name, signed_at: new Date().toISOString().slice(0, 10) };
-        let upd;
-        if (resp) upd = await sb.from('form_responses').update(patch).eq('id', resp.id);
-        else upd = await sb.from('form_responses').insert(Object.assign({ form_id: Number(fid), token: token || ('web' + Date.now()) }, patch));
-        if (upd.error) { alert('שגיאה בשמירה: ' + upd.error.message); btn.disabled = false; return; }
-        render(form, Object.assign({}, resp, patch));
+        const { data, error } = token
+          ? await sb.rpc('submit_signature', { p_token: token, p_name: name })
+          : await sb.rpc('submit_general', { p_form_id: Number(fid), p_name: name });
+        if (error || data === false) { alert('שגיאה בשמירת החתימה. ייתכן שכבר נחתם.'); btn.disabled = false; return; }
+        render(form, { status: 'signed', signer_name: name, signed_at: new Date().toISOString().slice(0, 10) });
       });
     }
     load();

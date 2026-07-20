@@ -102,3 +102,54 @@ create policy fb_read on public.feedback for select using (public.is_admin() or 
 -- ===== audit_log — קריאה למנהל; כתיבה לכל מאומת (רישום פעולות) =====
 create policy aud_read on public.audit_log for select using (public.is_admin());
 create policy aud_ins  on public.audit_log for insert with check (auth.uid() is not null);
+
+-- ===== טפסים וחתימות הורים =====
+alter table public.forms          enable row level security;
+alter table public.form_responses enable row level security;
+
+-- צוות מאומת מנהל את הטפסים (מוסדיים). הורים אינם ניגשים ישירות — רק דרך פונקציות RPC למטה.
+create policy forms_staff on public.forms for all using (auth.uid() is not null) with check (auth.uid() is not null);
+create policy fr_staff on public.form_responses for all
+  using (public.is_admin() or student_id is null or public.can_see_student(student_id))
+  with check (public.is_admin() or student_id is null or public.can_see_student(student_id));
+
+-- חתימת הורה ללא התחברות: גישה מוגבלת לפונקציות SECURITY DEFINER לפי טוקן/מזהה בלבד.
+-- ההורה לא יכול למנות/לקרוא טפסים אחרים — רק את הטופס שהקישור שלו בידיו.
+create or replace function public.get_signing(p_token text)
+  returns table(form_id bigint, title text, body text, status text, signer_name text, signed_at date)
+  language sql stable security definer set search_path = public as
+$$ select f.id, f.title, f.body, r.status, r.signer_name, r.signed_at
+     from public.form_responses r join public.forms f on f.id = r.form_id
+    where r.token = p_token $$;
+
+create or replace function public.get_form(p_form_id bigint)
+  returns table(form_id bigint, title text, body text)
+  language sql stable security definer set search_path = public as
+$$ select id, title, body from public.forms where id = p_form_id $$;
+
+create or replace function public.submit_signature(p_token text, p_name text)
+  returns boolean language plpgsql security definer set search_path = public as
+$$ declare n int;
+begin
+  if length(coalesce(p_name,'')) < 2 then return false; end if;
+  update public.form_responses set status='signed', signer_name=p_name, signed_at=current_date
+    where token = p_token and status <> 'signed';
+  get diagnostics n = row_count; return n > 0;
+end $$;
+
+create or replace function public.submit_general(p_form_id bigint, p_name text)
+  returns boolean language plpgsql security definer set search_path = public as
+$$ begin
+  if length(coalesce(p_name,'')) < 2 then return false; end if;
+  if not exists (select 1 from public.forms where id = p_form_id) then return false; end if;
+  insert into public.form_responses(form_id, status, signer_name, signed_at, token)
+    values (p_form_id, 'signed', p_name, current_date, 'web-'||md5(random()::text||clock_timestamp()::text));
+  return true;
+end $$;
+
+revoke all on function public.get_signing(text), public.get_form(bigint),
+  public.submit_signature(text, text), public.submit_general(bigint, text) from public;
+grant execute on function public.get_signing(text)              to anon, authenticated;
+grant execute on function public.get_form(bigint)               to anon, authenticated;
+grant execute on function public.submit_signature(text, text)   to anon, authenticated;
+grant execute on function public.submit_general(bigint, text)   to anon, authenticated;
