@@ -47,7 +47,7 @@
       { id: 2, student_id: 2, area: 'לימוד', score: 7, date: daysAgo(7) },
     ],
     medications: [
-      { id: 1, student_id: 3, kind: 'allergy', name: 'אלרגיה לבוטנים', details: 'להימנע ממאכלים עם בוטנים' },
+      { id: 1, student_id: 3, kind: 'allergy', name: 'אלרגיה לבוטנים', details: 'להימנע ממאכלים עם בוטנים', date: daysAgo(30) },
     ],
     conversations: [
       { id: 1, student_id: 2, date: daysAgo(3), summary: 'שיחת עידוד לגבי ההתנהגות בשיעור' },

@@ -11,7 +11,12 @@
   // כל הנתונים דרך המאגר המרכזי (store.js)
   async function students() { return (window.cv3Students ? await window.cv3Students.getStudents() : []); }
   async function cats() { return window.store.list('categories'); }
-  async function events() { return (await window.store.list('behavior_events')).slice().reverse(); }
+  async function events() {
+    let ev = (await window.store.list('behavior_events')).slice().reverse();
+    const ids = window.cv3Students ? await window.cv3Students.accessibleIds() : null;
+    if (ids) ev = ev.filter(e => ids.includes(e.student_id));
+    return ev;
+  }
   async function addEvent(row) { const r = await window.store.add('behavior_events', row); return { ok: r.ok, data: r.data }; }
   async function delEvent(id) { return window.store.remove('behavior_events', id); }
 
@@ -57,7 +62,8 @@
       if (!sid) { window.UI.toast('בחר תלמיד', 'err'); return; }
       const row = { student_id: Number(sid), category_id: cid ? Number(cid) : null, severity: page.querySelector('#qSev').value, event_date: today(), note: page.querySelector('#qNote').value.trim() };
       const r = await addEvent(row); if (!r.ok) { window.UI.toast('שגיאה', 'err'); return; }
-      list = [(r.data && r.data[0]) || row].concat(list); page.querySelector('#qNote').value = '';
+      list = [(r.data && r.data[0]) || row].concat(list);
+      page.querySelector('#qNote').value = ''; page.querySelector('#qCat').selectedIndex = 0; page.querySelector('#qSev').selectedIndex = 1;
       draw(); window.UI.toast('דווח בהצלחה');
     });
     page.querySelector('#fStu').addEventListener('change', draw);
@@ -80,6 +86,8 @@
         '</div></div><div id="logList"></div>' +
         '<div id="logEmpty" class="empty-state" hidden><i class="bi ' + icon + '"></i><div>אין רישומים עדיין</div></div>';
       let data = await window.store.list(table);
+      const _ids = window.cv3Students ? await window.cv3Students.accessibleIds() : null;
+      if (_ids) data = data.filter(x => _ids.includes(x.student_id));
       function draw() {
         page.querySelector('#logList').innerHTML = data.slice().reverse().map(x =>
           '<div class="tl-item"><span class="sev-dot mid"></span><div class="tl-main"><strong>' + esc(nameOf(x.student_id)) + '</strong> · ' + esc(x.level) +

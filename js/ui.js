@@ -18,7 +18,7 @@
     card.querySelector('.modal-body').innerHTML = opts.bodyHTML || '';
     ov.appendChild(card);
     document.body.appendChild(ov);
-    const close = () => ov.remove();
+    const close = () => { ov.remove(); if (opts.onClose) { try { opts.onClose(); } catch (_) {} } };
     ov.addEventListener('click', e => { if (e.target === ov) close(); });
     card.querySelector('.modal-x').addEventListener('click', close);
     card.querySelector('[data-act="cancel"]').addEventListener('click', close);
@@ -41,12 +41,11 @@
 
   function confirm(msg) {
     return new Promise(resolve => {
-      const m = modal({
+      let done = false; const ans = v => { if (!done) { done = true; resolve(v); } };
+      modal({
         title: 'אישור', bodyHTML: '<p style="margin:4px 0">' + msg + '</p>',
-        saveLabel: 'אישור', onSave: () => { resolve(true); return true; },
+        saveLabel: 'אישור', onSave: () => { ans(true); return true; }, onClose: () => ans(false),
       });
-      m.el.querySelector('[data-act="cancel"]').addEventListener('click', () => resolve(false));
-      m.el.querySelector('.modal-x').addEventListener('click', () => resolve(false));
     });
   }
 

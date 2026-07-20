@@ -6,8 +6,13 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   async function students() { return (window.cv3Students ? await window.cv3Students.getStudents() : []); }
-  // כל הנתונים דרך המאגר המרכזי (store.js)
-  async function list(table) { return window.store.list(table); }
+  // כל הנתונים דרך המאגר המרכזי (store.js) — עם סינון הרשאות לרשומות תלמיד
+  async function list(table) {
+    let rows = await window.store.list(table);
+    const ids = window.cv3Students ? await window.cv3Students.accessibleIds() : null;
+    if (ids && rows.length && 'student_id' in rows[0]) rows = rows.filter(r => ids.includes(r.student_id));
+    return rows;
+  }
   async function add(table, row) { const r = await window.store.add(table, row); return { ok: r.ok, data: r.data }; }
   async function del(table, id) { return window.store.remove(table, id); }
 

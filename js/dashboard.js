@@ -10,9 +10,12 @@
       students(), window.store.list('behavior_events'), window.store.list('attendance'), window.store.list('tests'), window.store.list('categories')
     ]);
     const todayStr = new Date().toISOString().slice(0, 10);
-    const stats = { students: studs.length, behavior: beh.length, attendance: att.filter(a => a.date === todayStr && a.status === 'present').length, tests: tst.length };
+    const ids = window.cv3Students ? await window.cv3Students.accessibleIds() : null;
+    const sc = arr => ids ? arr.filter(r => ids.includes(r.student_id)) : arr;
+    const behS = sc(beh), attS = sc(att), tstS = sc(tst);
+    const stats = { students: studs.length, behavior: behS.length, attendance: attS.filter(a => a.date === todayStr && a.status === 'present').length, tests: tstS.length };
     const cats = catRows.map(c => c.name);
-    const vals = catRows.map(c => beh.filter(e => e.category_id === c.id).length);
+    const vals = catRows.map(c => behS.filter(e => e.category_id === c.id).length);
     page.innerHTML =
       '<div class="page-head"><button class="back" onclick="showPage(\'home\')">→ חזרה לתפריט</button><h2>דשבורד ודוחות</h2>' +
       '<div class="head-actions"><button class="btn-ghost sm" id="rpPrint"><i class="bi bi-printer"></i> הדפסה / PDF</button></div></div>' +
@@ -27,7 +30,9 @@
         '<div class="qr-card"><h3><i class="bi bi-star"></i> תלמידים לתשומת לב</h3><div id="noteList"></div></div>' +
       '</div>';
     // students to note (demo: those with status not active, or first few)
-    const note = studs.filter(s => s.status === 'לא פעיל').concat(studs).slice(0, 3);
+    // תלמידים עם דיווחי התנהגות אחרונים (ללא כפילויות)
+    const recentIds = [...new Set(behS.slice().reverse().map(e => e.student_id))];
+    const note = recentIds.map(id => studs.find(s => s.id === id)).filter(Boolean).slice(0, 4);
     page.querySelector('#noteList').innerHTML = note.length ? note.map(s =>
       '<div class="tl-item" style="margin-bottom:6px"><span class="ava">' + esc((s.name || '?').slice(0, 2)) + '</span><div class="tl-main">' + esc(s.name) + '</div></div>').join('')
       : '<div class="empty-state" style="padding:18px">אין התראות</div>';
