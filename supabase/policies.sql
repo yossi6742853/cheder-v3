@@ -41,66 +41,103 @@ alter table public.feedback          enable row level security;
 alter table public.audit_log         enable row level security;
 
 -- ===== profiles =====
+drop policy if exists prof_self_read on public.profiles;
 create policy prof_self_read  on public.profiles for select using (id = auth.uid() or public.is_admin());
+drop policy if exists prof_admin_all on public.profiles;
 create policy prof_admin_all  on public.profiles for all    using (public.is_admin()) with check (public.is_admin());
 
 -- ===== classes / access =====
+drop policy if exists cls_read on public.classes;
 create policy cls_read  on public.classes for select using (public.has_class_access(id));
+drop policy if exists cls_admin on public.classes;
 create policy cls_admin on public.classes for all    using (public.is_admin()) with check (public.is_admin());
+drop policy if exists uca_admin on public.user_class_access;
 create policy uca_admin on public.user_class_access for all using (public.is_admin()) with check (public.is_admin());
+drop policy if exists uca_self on public.user_class_access;
 create policy uca_self  on public.user_class_access for select using (user_id = auth.uid() or public.is_admin());
 
 -- ===== categories (משותף לכולם לקריאה; שינוי למנהל) =====
+drop policy if exists cat_read on public.categories;
 create policy cat_read  on public.categories for select using (auth.uid() is not null);
+drop policy if exists cat_admin on public.categories;
 create policy cat_admin on public.categories for all    using (public.is_admin()) with check (public.is_admin());
 
 -- ===== students =====
+drop policy if exists stu_read on public.students;
 create policy stu_read on public.students for select using (public.has_class_access(class_id));
+drop policy if exists stu_ins on public.students;
 create policy stu_ins  on public.students for insert with check (public.has_class_access(class_id));
+drop policy if exists stu_upd on public.students;
 create policy stu_upd  on public.students for update using (public.has_class_access(class_id)) with check (public.has_class_access(class_id));
+drop policy if exists stu_del on public.students;
 create policy stu_del  on public.students for delete using (public.is_admin());
 
 -- ===== מקרו לוגי לטבלאות תלויות-תלמיד (מיושם פרטנית לכל טבלה) =====
 -- behavior_events
+drop policy if exists beh_read on public.behavior_events;
 create policy beh_read on public.behavior_events for select using (public.can_see_student(student_id));
+drop policy if exists beh_ins on public.behavior_events;
 create policy beh_ins  on public.behavior_events for insert with check (public.can_see_student(student_id));
+drop policy if exists beh_upd on public.behavior_events;
 create policy beh_upd  on public.behavior_events for update using (public.can_see_student(student_id)) with check (public.can_see_student(student_id));
+drop policy if exists beh_del on public.behavior_events;
 create policy beh_del  on public.behavior_events for delete using (public.can_see_student(student_id));
 -- attendance
+drop policy if exists att_read on public.attendance;
 create policy att_read on public.attendance for select using (public.can_see_student(student_id));
+drop policy if exists att_ins on public.attendance;
 create policy att_ins  on public.attendance for insert with check (public.can_see_student(student_id));
+drop policy if exists att_upd on public.attendance;
 create policy att_upd  on public.attendance for update using (public.can_see_student(student_id)) with check (public.can_see_student(student_id));
+drop policy if exists att_del on public.attendance;
 create policy att_del  on public.attendance for delete using (public.can_see_student(student_id));
 -- tests
+drop policy if exists tst_read on public.tests;
 create policy tst_read on public.tests for select using (public.can_see_student(student_id));
+drop policy if exists tst_ins on public.tests;
 create policy tst_ins  on public.tests for insert with check (public.can_see_student(student_id));
+drop policy if exists tst_upd on public.tests;
 create policy tst_upd  on public.tests for update using (public.can_see_student(student_id)) with check (public.can_see_student(student_id));
+drop policy if exists tst_del on public.tests;
 create policy tst_del  on public.tests for delete using (public.can_see_student(student_id));
 -- functioning
+drop policy if exists fnc_read on public.functioning;
 create policy fnc_read on public.functioning for select using (public.can_see_student(student_id));
+drop policy if exists fnc_all on public.functioning;
 create policy fnc_all  on public.functioning for all using (public.can_see_student(student_id)) with check (public.can_see_student(student_id));
 -- conversations
+drop policy if exists cnv_all on public.conversations;
 create policy cnv_all  on public.conversations for all using (public.can_see_student(student_id)) with check (public.can_see_student(student_id));
 -- meetings
+drop policy if exists mtg_all on public.meetings;
 create policy mtg_all  on public.meetings for all using (public.can_see_student(student_id)) with check (public.can_see_student(student_id));
 -- reading
+drop policy if exists rdg_all on public.reading;
 create policy rdg_all  on public.reading for all using (public.can_see_student(student_id)) with check (public.can_see_student(student_id));
 -- writing
+drop policy if exists wrt_all on public.writing;
 create policy wrt_all  on public.writing for all using (public.can_see_student(student_id)) with check (public.can_see_student(student_id));
 
 -- ===== רפואי — מוגבל: קריאה לפי כיתה, שינוי למנהל בלבד =====
+drop policy if exists med_read on public.medications;
 create policy med_read on public.medications for select using (public.can_see_student(student_id));
+drop policy if exists med_write on public.medications;
 create policy med_write on public.medications for all using (public.is_admin()) with check (public.is_admin());
 
 -- ===== שכר לימוד — מנהל בלבד =====
+drop policy if exists tui_admin on public.tuition;
 create policy tui_admin on public.tuition for all using (public.is_admin()) with check (public.is_admin());
 
 -- ===== feedback =====
+drop policy if exists fb_ins on public.feedback;
 create policy fb_ins  on public.feedback for insert with check (auth.uid() is not null);
+drop policy if exists fb_read on public.feedback;
 create policy fb_read on public.feedback for select using (public.is_admin() or user_id = auth.uid());
 
 -- ===== audit_log — קריאה למנהל; כתיבה לכל מאומת (רישום פעולות) =====
+drop policy if exists aud_read on public.audit_log;
 create policy aud_read on public.audit_log for select using (public.is_admin());
+drop policy if exists aud_ins on public.audit_log;
 create policy aud_ins  on public.audit_log for insert with check (auth.uid() is not null);
 
 -- ===== טפסים וחתימות הורים =====
@@ -108,7 +145,9 @@ alter table public.forms          enable row level security;
 alter table public.form_responses enable row level security;
 
 -- צוות מאומת מנהל את הטפסים (מוסדיים). הורים אינם ניגשים ישירות — רק דרך פונקציות RPC למטה.
+drop policy if exists forms_staff on public.forms;
 create policy forms_staff on public.forms for all using (auth.uid() is not null) with check (auth.uid() is not null);
+drop policy if exists fr_staff on public.form_responses;
 create policy fr_staff on public.form_responses for all
   using (public.is_admin() or student_id is null or public.can_see_student(student_id))
   with check (public.is_admin() or student_id is null or public.can_see_student(student_id));
