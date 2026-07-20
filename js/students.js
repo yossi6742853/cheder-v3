@@ -5,37 +5,15 @@
   const DEMO = !window.sb;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  // --- נתוני דמו (שמות פיקטיביים בלבד, ללא PII אמיתי) ---
-  let demoClasses = [{ id: 1, name: 'כיתה א׳' }, { id: 2, name: 'כיתה ב׳' }, { id: 3, name: 'כיתה ג׳' }];
-  let demoStudents = [
-    { id: 1, name: 'תלמיד לדוגמה א׳', class_id: 1, parent_name: 'משפחה לדוגמה', parent_phone: '050-0000001', status: 'פעיל' },
-    { id: 2, name: 'תלמיד לדוגמה ב׳', class_id: 1, parent_name: 'משפחה לדוגמה', parent_phone: '050-0000002', status: 'פעיל' },
-    { id: 3, name: 'תלמיד לדוגמה ג׳', class_id: 2, parent_name: 'משפחה לדוגמה', parent_phone: '050-0000003', status: 'לא פעיל' },
-  ];
-  let demoSeq = 4;
-
-  async function getClasses() {
-    if (DEMO) return demoClasses.slice();
-    const r = await window.db.list('classes', { order: 'name' });
-    return r.data || [];
-  }
+  // כל הנתונים דרך המאגר המרכזי (store.js) — משותף עם שאר המודולים.
+  async function getClasses() { return window.store.list('classes'); }
   async function getStudents() {
-    if (DEMO) return demoStudents.slice();
-    const r = await window.db.list('students', { order: 'name' });
-    return r.data || [];
+    let list = await window.store.list('students');
+    if (window.Auth && window.Auth.scopeClasses) { const sc = window.Auth.scopeClasses(); if (sc) list = list.filter(s => sc.includes(s.class_id)); }
+    return list;
   }
-  async function saveStudent(row) {
-    if (DEMO) {
-      if (row.id) { const i = demoStudents.findIndex(s => s.id === row.id); if (i >= 0) demoStudents[i] = Object.assign({}, demoStudents[i], row); }
-      else { row.id = demoSeq++; demoStudents.push(row); }
-      return { ok: true };
-    }
-    return row.id ? window.db.update('students', row.id, row) : window.db.insert('students', row);
-  }
-  async function removeStudent(id) {
-    if (DEMO) { demoStudents = demoStudents.filter(s => s.id !== id); return { ok: true }; }
-    return window.db.remove('students', id);
-  }
+  async function saveStudent(row) { return row.id ? window.store.update('students', row.id, row) : window.store.add('students', row); }
+  async function removeStudent(id) { return window.store.remove('students', id); }
 
   const classNameOf = (classes, id) => { const c = classes.find(x => x.id === id); return c ? c.name : ''; };
 
@@ -89,26 +67,46 @@
       body.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => del(students.find(s => s.id == b.dataset.del))));
     }
 
-    function openDetail(s) {
+    async function openDetail(s) {
       if (!s) return;
+      const m = window.UI.modal({ title: 'כרטיס תלמיד', bodyHTML: '<div style="padding:26px;text-align:center;color:var(--muted)"><i class="bi bi-hourglass-split"></i> טוען…</div>' });
+      const [cats, beh, att, tst, fnc, med, cnv, mtg, rdg, wrt] = await Promise.all([
+        window.store.list('categories'),
+        window.store.byStudent('behavior_events', s.id), window.store.byStudent('attendance', s.id),
+        window.store.byStudent('tests', s.id), window.store.byStudent('functioning', s.id),
+        window.store.byStudent('medications', s.id), window.store.byStudent('conversations', s.id),
+        window.store.byStudent('meetings', s.id), window.store.byStudent('reading', s.id), window.store.byStudent('writing', s.id),
+      ]);
+      const catName = id => { const c = cats.find(x => x.id == id); return c ? c.name : ''; };
       const row = (lbl, val) => val ? '<div class="det-row"><span class="det-lbl">' + lbl + '</span><span class="det-val">' + esc(val) + '</span></div>' : '';
-      const body =
+      const sevc = x => x === 'גבוהה' ? 'hi' : x === 'נמוכה' ? 'lo' : 'mid';
+      const li = (main, meta, dot) => '<div class="det-item">' + (dot ? '<span class="sev-dot ' + dot + '"></span>' : '') + '<span class="di-main">' + main + '</span><span class="di-meta">' + esc(meta || '') + '</span></div>';
+      const sec = (title, icon, items, fmt) => items.length ? ('<div class="det-sec"><h4><i class="bi ' + icon + '"></i> ' + title + ' <span class="det-badge">' + items.length + '</span></h4>' + items.slice(-4).reverse().map(fmt).join('') + '</div>') : '';
+      const attC = { present: 0, late: 0, absent: 0 }; att.forEach(a => attC[a.status] != null && attC[a.status]++);
+      m.el.querySelector('.modal-body').innerHTML =
         '<div class="det-head"><span class="ava lg">' + esc((s.name || '?').slice(0, 2)) + '</span>' +
-        '<div><div class="det-name">' + esc(s.name) + '</div>' +
-        '<span class="chip ' + (s.status === 'פעיל' ? 'ok' : 'off') + '">' + esc(s.status || '') + '</span></div></div>' +
-        '<div class="det-grid">' +
-          row('כיתה', classNameOf(classes, s.class_id)) +
-          row('שם הורה', s.parent_name) +
-          row('טלפון', s.parent_phone) +
-          row('הערות', s.notes) +
+        '<div><div class="det-name">' + esc(s.name) + '</div><span class="chip ' + (s.status === 'פעיל' ? 'ok' : 'off') + '">' + esc(s.status || '') + '</span></div></div>' +
+        '<div class="det-grid">' + row('כיתה', classNameOf(classes, s.class_id)) + row('שם הורה', s.parent_name) + row('טלפון', s.parent_phone) + row('הערות', s.notes) + '</div>' +
+        '<div class="det-stats">' +
+          '<div class="ds"><b>' + beh.length + '</b><span>דיווחים</span></div>' +
+          '<div class="ds"><b>' + attC.present + '</b><span>נוכחות</span></div>' +
+          '<div class="ds"><b>' + tst.length + '</b><span>מבחנים</span></div>' +
+          '<div class="ds"><b>' + (med.length ? '⚠' : '—') + '</b><span>רפואי</span></div>' +
         '</div>' +
-        '<div class="det-actions">' +
-          '<button class="btn-ghost sm" data-go="behavior"><i class="bi bi-clipboard-check"></i> התנהגות</button>' +
-          '<button class="btn-ghost sm" data-go="attendance"><i class="bi bi-calendar-check"></i> נוכחות</button>' +
-          '<button class="btn-ghost sm" data-go="tests"><i class="bi bi-card-checklist"></i> מבחנים</button>' +
+        sec('התנהגות', 'bi-clipboard-check', beh, e => li('<strong>' + esc(catName(e.category_id)) + '</strong>' + (e.note ? ' — ' + esc(e.note) : ''), e.event_date, sevc(e.severity))) +
+        sec('מבחנים', 'bi-card-checklist', tst, t => li(esc(t.subject) + ' · <strong>' + esc(t.grade) + '</strong>', t.date)) +
+        sec('ציוני תפקוד', 'bi-bar-chart-line', fnc, f => li(esc(f.area) + ' · <strong>' + esc(f.score) + '</strong>', f.date)) +
+        sec('רפואי', 'bi-capsule', med, x => li('<strong>' + esc(x.name) + '</strong>' + (x.details ? ' — ' + esc(x.details) : ''), x.kind === 'allergy' ? 'אלרגיה' : 'תרופה', 'hi')) +
+        sec('שיחות', 'bi-chat-dots', cnv, c => li(esc(c.summary), c.date)) +
+        sec('אסיפות הורים', 'bi-people', mtg, x => li(esc(x.summary), x.date)) +
+        sec('קריאה', 'bi-book', rdg, x => li('רמה: ' + esc(x.level) + (x.note ? ' — ' + esc(x.note) : ''), x.date)) +
+        sec('כתיבה', 'bi-pencil-square', wrt, x => li('רמה: ' + esc(x.level), x.date)) +
+        '<div class="det-actions" style="margin-top:14px">' +
+          '<button class="btn-primary sm" data-edit2><i class="bi bi-pencil"></i> עריכת פרטים</button>' +
+          '<button class="btn-ghost sm" data-go="behavior"><i class="bi bi-plus-lg"></i> דיווח חדש</button>' +
         '</div>';
-      const m = window.UI.modal({ title: 'כרטיס תלמיד', bodyHTML: body });
       m.el.querySelectorAll('[data-go]').forEach(btn => btn.addEventListener('click', () => { m.close(); showPage(btn.dataset.go); }));
+      const eb = m.el.querySelector('[data-edit2]'); if (eb) eb.addEventListener('click', () => { m.close(); openForm(s); });
     }
 
     function openForm(existing) {
@@ -140,7 +138,7 @@
           const r = await saveStudent(row);
           if (!r.ok) { window.UI.toast('שגיאה: ' + (r.error || ''), 'err'); return false; }
           window.UI.toast(existing ? 'עודכן' : 'נוסף תלמיד');
-          if (existing) Object.assign(existing, row); else students.push(row);
+          if (existing) Object.assign(existing, row); else students.push((r.data && r.data[0]) || row);
           draw();
           return true;
         },
@@ -171,10 +169,7 @@
     draw();
   }
 
-  async function addClass(name) {
-    if (DEMO) { const id = (demoClasses.length ? Math.max.apply(null, demoClasses.map(c => c.id)) : 0) + 1; demoClasses.push({ id, name }); return { ok: true, id }; }
-    return window.db.insert('classes', { name });
-  }
+  async function addClass(name) { const r = await window.store.add('classes', { name }); return { ok: r.ok, id: r.data && r.data[0] && r.data[0].id }; }
   window.cv3Students = { getStudents: getStudents, getClasses: getClasses, addClass: addClass };
   window.PAGE_RENDERERS = window.PAGE_RENDERERS || {};
   window.PAGE_RENDERERS.students = render;

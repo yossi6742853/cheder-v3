@@ -36,8 +36,10 @@
       $('#loginSend').addEventListener('click', sendOtp);
       $('#loginEmail').addEventListener('keydown', e => { if (e.key === 'Enter') sendOtp(); });
     } else {
-      $('#demoEnter').addEventListener('click', () =>
-        setUser({ name: 'משתמש הדגמה', role: $('#demoRole').value, email: 'demo@local' }));
+      $('#demoEnter').addEventListener('click', () => {
+        const role = $('#demoRole').value;
+        setUser({ id: role === 'מורה' ? 2 : 1, name: role === 'מורה' ? 'מלמד כיתה א׳' : 'משתמש הדגמה', role: role, email: 'demo@local' });
+      });
     }
   }
 
@@ -50,8 +52,12 @@
     msg.textContent = error ? ('שגיאה: ' + error.message) : 'נשלח קישור כניסה למייל שלך — בדוק את תיבת הדואר.';
   }
 
-  function setUser(u) {
+  async function setUser(u) {
     A.currentUser = u; window.currentUser = u;
+    A.scope = null;                    // null = מנהל (הכל); מערך = כיתות מורשות למורה
+    if (u.role !== 'מנהל' && window.store) {
+      try { const acc = await window.store.list('user_class_access', { eq: { user_id: u.id } }); A.scope = acc.map(x => x.class_id); } catch (_) { A.scope = []; }
+    }
     renderUserInfo();
     filterByPermissions();
     if (window.showPage) window.showPage('home');
@@ -111,5 +117,5 @@
     } catch (_) { if (window.showPage) window.showPage('login'); }
   }
 
-  window.Auth = { init: init, logout: logout, get currentUser() { return A.currentUser; }, hasPermission: function (m) { const u = A.currentUser; if (!u) return false; return u.role === 'מנהל' || !m.adminOnly; } };
+  window.Auth = { init: init, logout: logout, get currentUser() { return A.currentUser; }, scopeClasses: function () { return A.scope; }, hasPermission: function (m) { const u = A.currentUser; if (!u) return false; return u.role === 'מנהל' || !m.adminOnly; } };
 })();

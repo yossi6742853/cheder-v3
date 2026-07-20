@@ -203,6 +203,16 @@ table.tbl tbody tr:hover{background:var(--bg)}
 .det-lbl{color:var(--muted); font-weight:700}
 .det-val{color:var(--ink); text-align:end}
 .det-actions{display:flex; gap:8px; flex-wrap:wrap}
+.det-stats{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px}
+.det-stats .ds{background:var(--bg); border:1px solid var(--line); border-radius:11px; padding:10px; text-align:center}
+.det-stats .ds b{display:block; font-size:1.25rem; font-weight:800; color:var(--primary-dark); font-variant-numeric:tabular-nums}
+.det-stats .ds span{font-size:.72rem; color:var(--muted)}
+.det-sec{margin-bottom:12px}
+.det-sec h4{font-size:.82rem; font-weight:800; color:var(--muted); margin-bottom:6px; display:flex; align-items:center; gap:7px}
+.det-sec h4 .bi{color:var(--primary)}
+.det-badge{font-size:.68rem; font-weight:800; background:color-mix(in srgb,var(--primary) 13%,transparent); color:var(--primary); padding:1px 8px; border-radius:999px}
+.det-item{display:flex; align-items:center; gap:9px; padding:7px 11px; background:var(--bg); border-radius:9px; margin-bottom:5px; font-size:.86rem}
+.di-main{flex:1} .di-meta{color:var(--muted); font-size:.76rem; white-space:nowrap}
 
 /* ===== toast ===== */
 .toast-host{position:fixed; bottom:20px; inset-inline-start:20px; z-index:300; display:flex; flex-direction:column; gap:8px}

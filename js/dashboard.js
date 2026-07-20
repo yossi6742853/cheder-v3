@@ -6,12 +6,13 @@
   async function students() { return (window.cv3Students ? await window.cv3Students.getStudents() : []); }
 
   async function renderReports(page) {
-    const studs = await students();
-    const stats = DEMO
-      ? { students: studs.length, behavior: 12, attendance: studs.length, tests: 4 }
-      : { students: studs.length, behavior: '—', attendance: '—', tests: '—' };
-    const cats = ['התנהגות למופת', 'הפרעה בשיעור', 'עזרה לחבר', 'איחור'];
-    const vals = DEMO ? [5, 3, 3, 1] : [0, 0, 0, 0];
+    const [studs, beh, att, tst, catRows] = await Promise.all([
+      students(), window.store.list('behavior_events'), window.store.list('attendance'), window.store.list('tests'), window.store.list('categories')
+    ]);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const stats = { students: studs.length, behavior: beh.length, attendance: att.filter(a => a.date === todayStr && a.status === 'present').length, tests: tst.length };
+    const cats = catRows.map(c => c.name);
+    const vals = catRows.map(c => beh.filter(e => e.category_id === c.id).length);
     page.innerHTML =
       '<div class="page-head"><button class="back" onclick="showPage(\'home\')">→ חזרה לתפריט</button><h2>דשבורד ודוחות</h2>' +
       '<div class="head-actions"><button class="btn-ghost sm" id="rpPrint"><i class="bi bi-printer"></i> הדפסה / PDF</button></div></div>' +

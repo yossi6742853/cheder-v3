@@ -6,21 +6,14 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
-  let demoCats = [{ id: 1, name: 'התנהגות למופת' }, { id: 2, name: 'הפרעה בשיעור' }, { id: 3, name: 'עזרה לחבר' }, { id: 4, name: 'איחור' }];
-  let demoEvents = [
-    { id: 1, student_id: 1, category_id: 1, severity: 'נמוכה', event_date: today(), note: 'עזר בסידור הכיתה' },
-    { id: 2, student_id: 3, category_id: 2, severity: 'בינונית', event_date: today(), note: '' },
-  ];
-  let seq = 3;
-  const demoReading = [], demoWriting = [];
-
   const sevClass = s => s === 'גבוהה' ? 'hi' : s === 'נמוכה' ? 'lo' : 'mid';
 
+  // כל הנתונים דרך המאגר המרכזי (store.js)
   async function students() { return (window.cv3Students ? await window.cv3Students.getStudents() : []); }
-  async function cats() { if (DEMO) return demoCats.slice(); const r = await window.db.list('categories', { order: 'name' }); return r.data || []; }
-  async function events() { if (DEMO) return demoEvents.slice(); const r = await window.db.list('behavior_events', { order: 'event_date' }); return (r.data || []).reverse(); }
-  async function addEvent(row) { if (DEMO) { row.id = seq++; demoEvents.push(row); return { ok: true }; } return window.db.insert('behavior_events', row); }
-  async function delEvent(id) { if (DEMO) { demoEvents = demoEvents.filter(e => e.id !== id); return { ok: true }; } return window.db.remove('behavior_events', id); }
+  async function cats() { return window.store.list('categories'); }
+  async function events() { return (await window.store.list('behavior_events')).slice().reverse(); }
+  async function addEvent(row) { const r = await window.store.add('behavior_events', row); return { ok: r.ok, data: r.data }; }
+  async function delEvent(id) { return window.store.remove('behavior_events', id); }
 
   async function renderBehavior(page) {
     const [studs, cs, evs] = await Promise.all([students(), cats(), events()]);
@@ -64,7 +57,7 @@
       if (!sid) { window.UI.toast('בחר תלמיד', 'err'); return; }
       const row = { student_id: Number(sid), category_id: cid ? Number(cid) : null, severity: page.querySelector('#qSev').value, event_date: today(), note: page.querySelector('#qNote').value.trim() };
       const r = await addEvent(row); if (!r.ok) { window.UI.toast('שגיאה', 'err'); return; }
-      list = [Object.assign({ id: row.id }, row)].concat(list); page.querySelector('#qNote').value = '';
+      list = [(r.data && r.data[0]) || row].concat(list); page.querySelector('#qNote').value = '';
       draw(); window.UI.toast('דווח בהצלחה');
     });
     page.querySelector('#fStu').addEventListener('change', draw);
@@ -72,7 +65,7 @@
   }
 
   // מחולל דף-לוג פשוט לקריאה/כתיבה (רמה + תאריך + הערה לתלמיד)
-  function makeLog(store, title, icon) {
+  function makeLog(table, title, icon) {
     return async function (page) {
       const studs = await students();
       const nameOf = id => { const s = studs.find(x => x.id == id); return s ? s.name : '—'; };
@@ -86,15 +79,18 @@
           '<button class="btn-primary sm" id="lSave"><i class="bi bi-plus-lg"></i> הוסף</button>' +
         '</div></div><div id="logList"></div>' +
         '<div id="logEmpty" class="empty-state" hidden><i class="bi ' + icon + '"></i><div>אין רישומים עדיין</div></div>';
+      let data = await window.store.list(table);
       function draw() {
-        page.querySelector('#logList').innerHTML = store.slice().reverse().map(x =>
+        page.querySelector('#logList').innerHTML = data.slice().reverse().map(x =>
           '<div class="tl-item"><span class="sev-dot mid"></span><div class="tl-main"><strong>' + esc(nameOf(x.student_id)) + '</strong> · ' + esc(x.level) +
           (x.note ? ' <span class="tl-note">— ' + esc(x.note) + '</span>' : '') + '</div><div class="tl-meta">' + esc(x.date) + '</div></div>').join('');
-        page.querySelector('#logEmpty').hidden = store.length > 0;
+        page.querySelector('#logEmpty').hidden = data.length > 0;
       }
-      page.querySelector('#lSave').addEventListener('click', () => {
+      page.querySelector('#lSave').addEventListener('click', async () => {
         const sid = page.querySelector('#lStu').value; if (!sid) { window.UI.toast('בחר תלמיד', 'err'); return; }
-        store.push({ student_id: Number(sid), level: page.querySelector('#lLevel').value.trim(), note: page.querySelector('#lNote').value.trim(), date: today() });
+        const row = { student_id: Number(sid), level: page.querySelector('#lLevel').value.trim(), note: page.querySelector('#lNote').value.trim(), date: today() };
+        const r = await window.store.add(table, row);
+        data = data.concat([(r.data && r.data[0]) || row]);
         page.querySelector('#lLevel').value = ''; page.querySelector('#lNote').value = '';
         draw(); window.UI.toast('נוסף');
       });
@@ -104,6 +100,6 @@
 
   window.PAGE_RENDERERS = window.PAGE_RENDERERS || {};
   window.PAGE_RENDERERS.behavior = renderBehavior;
-  window.PAGE_RENDERERS.reading = makeLog(demoReading, 'קידום קריאה', 'bi-book');
-  window.PAGE_RENDERERS.writing = makeLog(demoWriting, 'מעקב כתיבה', 'bi-pencil-square');
+  window.PAGE_RENDERERS.reading = makeLog('reading', 'קידום קריאה', 'bi-book');
+  window.PAGE_RENDERERS.writing = makeLog('writing', 'מעקב כתיבה', 'bi-pencil-square');
 })();

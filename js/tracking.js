@@ -6,12 +6,10 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   async function students() { return (window.cv3Students ? await window.cv3Students.getStudents() : []); }
-  const stores = {};
-  const store = t => (stores[t] = stores[t] || []);
-
-  async function list(table) { if (DEMO) return store(table).slice(); const r = await window.db.list(table, { order: 'id' }); return r.data || []; }
-  async function add(table, row) { if (DEMO) { row.id = (store(table).length ? Math.max.apply(null, store(table).map(x => x.id)) : 0) + 1; store(table).push(row); return { ok: true }; } return window.db.insert(table, row); }
-  async function del(table, id) { if (DEMO) { stores[table] = store(table).filter(x => x.id !== id); return { ok: true }; } return window.db.remove(table, id); }
+  // כל הנתונים דרך המאגר המרכזי (store.js)
+  async function list(table) { return window.store.list(table); }
+  async function add(table, row) { const r = await window.store.add(table, row); return { ok: r.ok, data: r.data }; }
+  async function del(table, id) { return window.store.remove(table, id); }
 
   // ----- מחולל דף רשומות גנרי -----
   function makeRecord(cfg) {
@@ -75,10 +73,23 @@
       const c = { present: 0, late: 0, absent: 0 };
       Object.values(state).forEach(v => c[v] != null && c[v]++);
       page.querySelector('#attSum').textContent = 'נוכחים ' + c.present + ' · איחורים ' + c.late + ' · נעדרים ' + c.absent;
-      page.querySelectorAll('.att-btn').forEach(b => b.addEventListener('click', () => { state[b.dataset.sid] = b.dataset.v; draw(); window.UI.toast('נשמר'); }));
+      page.querySelectorAll('.att-btn').forEach(b => b.addEventListener('click', async () => {
+        const sid = Number(b.dataset.sid), v = b.dataset.v, d = page.querySelector('#attDate').value;
+        state[sid] = v; draw();
+        const all = await list('attendance');
+        for (const a of all) if (a.student_id == sid && a.date === d) await del('attendance', a.id);
+        await add('attendance', { student_id: sid, date: d, status: v });
+        window.UI.toast('נשמר');
+      }));
     }
-    page.querySelector('#attDate').addEventListener('change', () => { Object.keys(state).forEach(k => delete state[k]); draw(); });
-    draw();
+    async function loadDate() {
+      Object.keys(state).forEach(k => delete state[k]);
+      const d = page.querySelector('#attDate').value;
+      (await list('attendance')).filter(a => a.date === d).forEach(a => { state[a.student_id] = a.status; });
+      draw();
+    }
+    page.querySelector('#attDate').addEventListener('change', loadDate);
+    loadDate();
   }
 
   // ----- לוח שנה עברי (תאריך היום) -----
