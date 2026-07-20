@@ -19,9 +19,11 @@
 - הדבק והרץ את התוכן של `supabase/schema.sql` (הטבלאות).
 - הדבק והרץ את התוכן של `supabase/policies.sql` (ה-RLS — שומר האבטחה). **חובה!**
 
-## 4. הגדרת אימות (מיילים)
-- Supabase → Authentication → Providers → הפעל **Email** (עם Magic Link / OTP).
-- Authentication → URL Configuration → הוסף את כתובת ה-GitHub Pages ל-Redirect URLs.
+## 4. הגדרת אימות (ת״ז + סיסמה)
+המערכת מתחברת עם **ת״ז + סיסמה** (הת״ז ממופה פנימית למייל סינתטי `{תז}@bht.local`).
+- Supabase → Authentication → Providers → הפעל **Email**.
+- **חשוב:** Authentication → Providers → Email → **כבה "Confirm email"** (השדה `Confirm email` = OFF).
+  בלי זה כניסה תיכשל, כי אין תיבת מייל אמיתית ל-`@bht.local`.
 
 ## 5. חיבור הקוד לנתונים
 - Supabase → Project Settings → API → העתק את **Project URL** ואת **anon public key**.
@@ -37,9 +39,17 @@
 ---
 
 ## הוספת המשתמש הראשון (מנהל)
-1. הכנס לאתר → הזן מייל → קבל קוד/קישור כניסה.
-2. ב-Supabase → Table Editor → טבלת `profiles` → מצא את השורה שלך → שנה `role` ל-`מנהל`.
-   (מכאן המנהל מוסיף מורים ומקצה כיתות דרך מסך ההגדרות.)
+1. Supabase → **Authentication → Users → Add user**:
+   - Email: `000000000@bht.local` (הת״ז של המנהל + `@bht.local`).
+   - Password: בחר סיסמה.
+   - סמן **Auto Confirm User**.
+2. Supabase → **Table Editor → `profiles`** → מצא את השורה החדשה → מלא:
+   - `role` = `מנהל` · `tz` = `000000000` · `name` = השם.
+3. היכנס לאתר עם **ת״ז `000000000` + הסיסמה**. מכאן המנהל מוסיף צוות ומקצה כיתות/הרשאות דרך מסך ההגדרות.
+
+> **הוספת צוות נוסף במצב חי:** יצירת חשבון כניסה חדש דורשת הרשאת-שרת. כרגע מוסיפים כל איש צוות
+> באותה דרך (Add user + עריכת `profiles`). ניתן להוסיף Edge Function שתאפשר למנהל להוסיף משתמשים
+> ישירות מהמסך — בקשו ואבנה.
 
 ---
 
