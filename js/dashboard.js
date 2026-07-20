@@ -56,7 +56,7 @@
 
   // ----- חיפוש מהיר Ctrl+K -----
   function openSearch() {
-    const mods = (window.MODULES || []).map(m => ({ type: 'מסך', label: m.label, go: () => showPage(m.id) }));
+    const mods = (window.MODULES || []).filter(m => !window.Auth || window.Auth.canAccess(m.id)).map(m => ({ type: 'מסך', label: m.label, go: () => showPage(m.id) }));
     let items = mods.slice();
     students().then(ss => { items = mods.concat(ss.map(s => ({ type: 'תלמיד', label: s.name, go: () => showPage('students') }))); draw(); });
     const m = window.UI.modal({ title: 'חיפוש מהיר', bodyHTML: '<input class="inp mb0" id="qkInput" placeholder="הקלד מסך או תלמיד…" autofocus><div id="qkRes" class="qk-res"></div>' });

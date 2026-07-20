@@ -28,7 +28,8 @@
     const drawCls = () => { page.querySelector('#clsList').innerHTML = classes.map(c => '<span class="chip ok">' + esc(c.name) + '</span>').join('') || '<span class="tl-note">אין כיתות</span>'; };
     function drawUsers() {
       page.querySelector('#usrBody').innerHTML = users.map(u => {
-        const cls = u.role === 'מנהל' ? '<span class="tl-note">כל הכיתות</span>' : (userClasses(u.id).map(clsName).filter(Boolean).join(', ') || '—');
+        const cls = (u.role === 'מנהל' ? '<span class="tl-note">כל הכיתות</span>' : (userClasses(u.id).map(clsName).filter(Boolean).join(', ') || '—')) +
+          (u.role !== 'מנהל' && u.perms && u.perms.length ? ' <span class="det-badge">' + u.perms.length + ' מסכים</span>' : '');
         return '<tr><td>' + esc(u.name) + '</td><td>' + esc(u.tz || '') + '</td><td><span class="chip ' + (u.role === 'מנהל' ? 'ok' : 'off') + '">' + esc(u.role) + '</span></td><td>' + cls + '</td>' +
           '<td class="row-act"><button class="mini" data-uedit="' + u.id + '" title="עריכה"><i class="bi bi-pencil"></i></button><button class="mini danger" data-udel="' + u.id + '" title="מחיקה"><i class="bi bi-trash"></i></button></td></tr>';
       }).join('');
@@ -45,25 +46,34 @@
       const u = existing || {};
       const uc = existing ? userClasses(u.id) : [];
       const clsBoxes = classes.map(c => '<label class="cb"><input type="checkbox" value="' + c.id + '"' + (uc.includes(c.id) ? ' checked' : '') + '> ' + esc(c.name) + '</label>').join('');
-      window.UI.modal({
-        title: existing ? 'עריכת משתמש' : 'משתמש חדש', saveLabel: 'שמירה',
+      const assignable = (window.MODULES || []).filter(m => !m.adminOnly);
+      const up = (existing && u.perms && u.perms.length) ? u.perms : assignable.map(m => m.id);
+      const permBoxes = assignable.map(m => '<label class="cb"><input type="checkbox" value="' + m.id + '"' + (up.includes(m.id) ? ' checked' : '') + '> ' + esc(m.label) + '</label>').join('');
+      const mm = window.UI.modal({
+        title: existing ? 'עריכת משתמש והרשאות' : 'משתמש חדש', saveLabel: 'שמירה',
         bodyHTML:
           '<div class="form-grid">' +
           '<label class="fld"><span>שם *</span><input class="inp mb0" id="u_name" value="' + esc(u.name) + '"></label>' +
           '<label class="fld"><span>תעודת זהות *</span><input class="inp mb0" id="u_tz" value="' + esc(u.tz) + '"></label>' +
           '<label class="fld"><span>סיסמה ' + (existing ? '(ריק = ללא שינוי)' : '*') + '</span><input class="inp mb0" id="u_pw" type="text" placeholder="סיסמה"></label>' +
           '<label class="fld"><span>תפקיד</span><select class="inp mb0" id="u_role"><option' + (u.role === 'מנהל' ? ' selected' : '') + '>מנהל</option><option' + (u.role === 'מורה' || !u.role ? ' selected' : '') + '>מורה</option><option' + (u.role === 'צוות' ? ' selected' : '') + '>צוות</option></select></label>' +
-          '<div class="fld fld-wide"><span>כיתות מורשות (למורה)</span><div class="cb-grid">' + (clsBoxes || '<span class="tl-note">אין כיתות — הוסף כיתה קודם</span>') + '</div></div>' +
+          '<div class="fld fld-wide"><span>כיתות מורשות</span><div class="cb-grid" id="classGrid">' + (clsBoxes || '<span class="tl-note">אין כיתות — הוסף כיתה קודם</span>') + '</div></div>' +
+          '<div class="fld fld-wide"><span>מסכים מורשים <small style="font-weight:400;color:var(--muted)">— מנהל רואה הכל</small></span>' +
+            '<div class="cb-grid" id="permGrid">' + permBoxes + '</div>' +
+            '<div style="margin-top:7px;display:flex;gap:6px"><button type="button" class="btn-ghost sm" id="permAll">סמן הכל</button><button type="button" class="btn-ghost sm" id="permNone">נקה הכל</button></div></div>' +
           '</div>',
         onSave: async (mel) => {
           const name = mel.querySelector('#u_name').value.trim(), tz = mel.querySelector('#u_tz').value.trim(), pw = mel.querySelector('#u_pw').value, role = mel.querySelector('#u_role').value;
           if (!name || !tz) { window.UI.toast('שם ות״ז חובה', 'err'); return false; }
           if (!existing && !pw) { window.UI.toast('סיסמה חובה למשתמש חדש', 'err'); return false; }
-          const row = { name, tz, role }; if (pw) row.password = pw;
+          const chosenPerms = [...mel.querySelectorAll('#permGrid input:checked')].map(c => c.value);
+          const allIds = assignable.map(m => m.id);
+          const row = { name, tz, role, perms: (role === 'מנהל' || chosenPerms.length >= allIds.length) ? null : chosenPerms };
+          if (pw) row.password = pw;
           let uid;
           if (existing) { await window.store.update('users', u.id, row); Object.assign(u, row); uid = u.id; }
           else { const r = await window.store.add('users', row); const nu = (r.data && r.data[0]) || Object.assign({ id: Date.now() }, row); uid = nu.id; users.push(nu); }
-          const chosen = [...mel.querySelectorAll('.cb-grid input:checked')].map(c => Number(c.value));
+          const chosen = [...mel.querySelectorAll('#classGrid input:checked')].map(c => Number(c.value));
           for (const a of access.filter(a => a.user_id == uid)) await window.store.remove('user_class_access', a.id);
           for (let i = access.length - 1; i >= 0; i--) if (access[i].user_id == uid) access.splice(i, 1);
           for (const cid of chosen) { const r = await window.store.add('user_class_access', { user_id: uid, class_id: cid }); access.push((r.data && r.data[0]) || { user_id: uid, class_id: cid }); }
@@ -71,6 +81,12 @@
           return true;
         },
       });
+      // כפתורי הכל/נקה + השבתת הרשאות למנהל (רואה הכל)
+      const pg = mm.el.querySelector('#permGrid'), roleSel = mm.el.querySelector('#u_role');
+      mm.el.querySelector('#permAll').addEventListener('click', () => pg.querySelectorAll('input').forEach(c => c.checked = true));
+      mm.el.querySelector('#permNone').addEventListener('click', () => pg.querySelectorAll('input').forEach(c => c.checked = false));
+      const toggleAdmin = () => { const dis = roleSel.value === 'מנהל'; mm.el.querySelectorAll('#permGrid input, #classGrid input, #permAll, #permNone').forEach(el => { el.disabled = dis; }); };
+      roleSel.addEventListener('change', toggleAdmin); toggleAdmin();
     }
     page.querySelector('#audList').innerHTML = (audit.length ? audit.slice().reverse() : []).map(a => '<div class="tl-item"><span class="sev-dot lo"></span><div class="tl-main">' + esc(a.detail) + '</div><div class="tl-meta">' + esc(a.created_at) + '</div></div>').join('') || '<div class="tl-note" style="padding:8px">אין פעולות</div>';
     const drawFb = () => { page.querySelector('#fbList').innerHTML = feedbacks.slice().reverse().map(f => '<div class="tl-item"><span class="sev-dot ' + (f.kind === 'bug' ? 'hi' : 'lo') + '"></span><div class="tl-main">' + (f.kind === 'bug' ? 'באג' : 'רעיון') + ' — ' + esc(f.body) + '</div></div>').join(''); };

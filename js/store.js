@@ -13,7 +13,7 @@
     users: [
       { id: 1, name: 'מנהל המערכת', tz: '000000000', password: '1234', role: 'מנהל' },
       { id: 2, name: 'מלמד כיתה א׳', tz: '111111111', password: '1234', role: 'מורה' },
-      { id: 3, name: 'מלמד כיתה ב׳', tz: '222222222', password: '1234', role: 'מורה' },
+      { id: 3, name: 'מלמד כיתה ב׳', tz: '222222222', password: '1234', role: 'מורה', perms: ['students', 'behavior', 'attendance'] },
     ],
     user_class_access: [{ id: 1, user_id: 2, class_id: 1 }, { id: 2, user_id: 3, class_id: 2 }],
     students: [

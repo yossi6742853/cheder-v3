@@ -43,7 +43,7 @@
       const u = users.find(x => x.tz === tz && x.password === pw && x.active !== false);
       if (!u) { msg.textContent = 'ת״ז או סיסמה שגויים.'; return; }
       msg.textContent = '';
-      await setUser({ id: u.id, name: u.name, role: u.role, tz: u.tz });
+      await setUser({ id: u.id, name: u.name, role: u.role, tz: u.tz, perms: u.perms });
     } else {
       // Supabase: ת״ז ממופה למייל סינתטי; הסיסמה מאומתת בצד-שרת (hashed)
       const { error } = await window.sb.auth.signInWithPassword({ email: tz + '@bht.local', password: pw });
@@ -54,6 +54,7 @@
 
   async function setUser(u) {
     A.currentUser = u; window.currentUser = u;
+    A.perms = (u.role === 'מנהל') ? null : (u.perms && u.perms.length ? u.perms : null); // null = כל המסכים המותרים
     A.scope = null;                    // null = מנהל (הכל); מערך = כיתות מורשות למורה
     if (u.role !== 'מנהל' && window.store) {
       try { const acc = await window.store.list('user_class_access', { eq: { user_id: u.id } }); A.scope = acc.map(x => x.class_id); } catch (_) { A.scope = []; }
@@ -79,7 +80,11 @@
     const u = A.currentUser; if (!u) return;
     const isAdmin = u.role === 'מנהל';
     (window.MODULES || []).forEach(m => {
-      const allowed = isAdmin || !m.adminOnly;
+      let allowed;
+      if (isAdmin) allowed = true;
+      else if (m.adminOnly) allowed = false;
+      else if (A.perms) allowed = A.perms.includes(m.id);   // הרשאות גרנולריות שהמנהל הגדיר
+      else allowed = true;                                   // ברירת מחדל — כל המסכים הלא-ניהוליים
       const tile = document.querySelector('.tile[data-id="' + m.id + '"]');
       if (tile) tile.style.display = allowed ? '' : 'none';
       if (!allowed) { const p = document.getElementById('page-' + m.id); if (p) p.classList.remove('active'); }
@@ -94,12 +99,12 @@
   }
 
   async function loadProfile(user) {
-    let role = 'צוות', name = user.email;
+    let role = 'צוות', name = user.email, perms = null;
     try {
       const { data } = await window.sb.from('profiles').select('*').eq('id', user.id).single();
-      if (data) { role = data.role || 'צוות'; name = data.name || user.email; }
+      if (data) { role = data.role || 'צוות'; name = data.name || user.email; perms = data.perms || null; }
     } catch (_) {}
-    setUser({ id: user.id, email: user.email, name, role });
+    setUser({ id: user.id, email: user.email, name, role, perms });
   }
 
   async function init() {
@@ -117,5 +122,16 @@
     } catch (_) { if (window.showPage) window.showPage('login'); }
   }
 
-  window.Auth = { init: init, logout: logout, get currentUser() { return A.currentUser; }, scopeClasses: function () { return A.scope; }, hasPermission: function (m) { const u = A.currentUser; if (!u) return false; return u.role === 'מנהל' || !m.adminOnly; } };
+  window.Auth = {
+    init: init, logout: logout, get currentUser() { return A.currentUser; }, scopeClasses: function () { return A.scope; },
+    hasPermission: function (m) { const u = A.currentUser; if (!u) return false; return u.role === 'מנהל' || !m.adminOnly; },
+    canAccess: function (id) {
+      const u = A.currentUser; if (!u) return false;
+      if (u.role === 'מנהל') return true;
+      const m = (window.MODULES || []).find(x => x.id === id);
+      if (m && m.adminOnly) return false;
+      if (A.perms) return A.perms.includes(id);
+      return true;
+    },
+  };
 })();

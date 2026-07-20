@@ -79,6 +79,10 @@
   }
 
   function showPage(id) {
+    if (id && (window.MODULES || []).some(m => m.id === id) && window.Auth && window.Auth.currentUser && !window.Auth.canAccess(id)) {
+      if (window.UI) window.UI.toast('אין לך הרשאה למסך זה', 'err');
+      id = 'home';
+    }
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     const target = document.getElementById('page-' + id) || $('#page-home');
     target.classList.add('active');
