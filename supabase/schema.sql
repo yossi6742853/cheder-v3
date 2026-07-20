@@ -5,6 +5,7 @@
 create table if not exists public.profiles (
   id      uuid primary key references auth.users(id) on delete cascade,
   email   text unique,
+  tz      text unique,           -- ת״ז (כניסה: ת״ז ממופה למייל סינתטי {tz}@bht.local)
   name    text not null default '',
   role    text not null default 'צוות',   -- מנהל / מורה / צוות
   active  boolean not null default true,
@@ -170,8 +171,8 @@ create or replace function public.handle_new_user()
   returns trigger language plpgsql security definer set search_path = public as
 $$
 begin
-  insert into public.profiles (id, email, name)
-  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)))
+  insert into public.profiles (id, email, tz, name)
+  values (new.id, new.email, split_part(new.email, '@', 1), coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)))
   on conflict (id) do nothing;
   return new;
 end $$;

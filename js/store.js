@@ -11,11 +11,11 @@
   const seed = {
     classes: [{ id: 1, name: 'כיתה א׳' }, { id: 2, name: 'כיתה ב׳' }, { id: 3, name: 'כיתה ג׳' }],
     users: [
-      { id: 1, name: 'מנהל המערכת', email: 'admin@local', role: 'מנהל' },
-      { id: 2, name: 'מלמד כיתה א׳', email: 'melamed.a@local', role: 'מורה' },
-      { id: 3, name: 'מלמד כיתה ב׳', email: 'melamed.b@local', role: 'מורה' },
+      { id: 1, name: 'מנהל המערכת', tz: '000000000', password: '1234', role: 'מנהל' },
+      { id: 2, name: 'מלמד כיתה א׳', tz: '111111111', password: '1234', role: 'מורה' },
+      { id: 3, name: 'מלמד כיתה ב׳', tz: '222222222', password: '1234', role: 'מורה' },
     ],
-    user_class_access: [{ user_id: 2, class_id: 1 }, { user_id: 3, class_id: 2 }],
+    user_class_access: [{ id: 1, user_id: 2, class_id: 1 }, { id: 2, user_id: 3, class_id: 2 }],
     students: [
       { id: 1, name: 'תלמיד לדוגמה א׳', class_id: 1, parent_name: 'משפחת א׳', parent_phone: '050-0000001', status: 'פעיל', notes: 'ילד מתמיד' },
       { id: 2, name: 'תלמיד לדוגמה ב׳', class_id: 1, parent_name: 'משפחת ב׳', parent_phone: '050-0000002', status: 'פעיל', notes: '' },

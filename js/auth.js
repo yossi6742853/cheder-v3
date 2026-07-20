@@ -17,39 +17,39 @@
         '<div class="login-logo"><i class="bi bi-mortarboard-fill"></i></div>' +
         '<h2>כניסה למערכת</h2>' +
         '<p class="login-sub">מערכת מעקב — תלמוד תורה</p>' +
-        '<div id="loginReal"' + (DEMO ? ' hidden' : '') + '>' +
-          '<label class="lbl">כתובת מייל</label>' +
-          '<input type="email" id="loginEmail" class="inp" placeholder="name@example.com" autocomplete="email">' +
-          '<button class="btn-primary" id="loginSend"><i class="bi bi-envelope"></i> שלח קישור כניסה</button>' +
-          '<div id="loginMsg" class="login-msg"></div>' +
-          '<p class="login-hint">יישלח קישור/קוד חד-פעמי למייל. אין סיסמאות.</p>' +
-        '</div>' +
-        '<div id="loginDemo"' + (DEMO ? '' : ' hidden') + '>' +
-          '<div class="demo-note"><i class="bi bi-info-circle"></i> מצב הדגמה — בחר תפקיד לצפייה במסכים.</div>' +
-          '<label class="lbl">תפקיד לצפייה</label>' +
-          '<select id="demoRole" class="inp"><option value="מנהל">מנהל</option><option value="מורה">מורה</option></select>' +
-          '<button class="btn-primary" id="demoEnter"><i class="bi bi-box-arrow-in-left"></i> כניסה להדגמה</button>' +
-        '</div>' +
+        '<label class="lbl">תעודת זהות</label>' +
+        '<input type="text" id="loginTz" class="inp" inputmode="numeric" placeholder="מספר ת״ז" autocomplete="username">' +
+        '<label class="lbl">סיסמה</label>' +
+        '<input type="password" id="loginPw" class="inp" placeholder="סיסמה" autocomplete="current-password">' +
+        '<button class="btn-primary" id="loginBtn"><i class="bi bi-box-arrow-in-left"></i> כניסה</button>' +
+        '<div id="loginMsg" class="login-msg"></div>' +
+        (DEMO
+          ? '<div class="demo-note" style="margin-top:14px"><i class="bi bi-info-circle"></i> הדגמה — מנהל: ת״ז <b>000000000</b> סיסמה <b>1234</b> · מורה: <b>111111111</b> / <b>1234</b></div>'
+          : '<p class="login-hint">אין גישה? פנה למנהל המערכת.</p>') +
       '</div></div>';
     $('#pages').appendChild(sec);
-    if (!DEMO) {
-      $('#loginSend').addEventListener('click', sendOtp);
-      $('#loginEmail').addEventListener('keydown', e => { if (e.key === 'Enter') sendOtp(); });
-    } else {
-      $('#demoEnter').addEventListener('click', () => {
-        const role = $('#demoRole').value;
-        setUser({ id: role === 'מורה' ? 2 : 1, name: role === 'מורה' ? 'מלמד כיתה א׳' : 'משתמש הדגמה', role: role, email: 'demo@local' });
-      });
-    }
+    $('#loginBtn').addEventListener('click', doLogin);
+    $('#loginPw').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
   }
 
-  async function sendOtp() {
-    const email = ($('#loginEmail').value || '').trim();
+  async function doLogin() {
+    const tz = ($('#loginTz').value || '').trim();
+    const pw = $('#loginPw').value || '';
     const msg = $('#loginMsg');
-    if (!email) { msg.textContent = 'נא להזין כתובת מייל.'; return; }
-    msg.textContent = 'שולח…';
-    const { error } = await window.sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href } });
-    msg.textContent = error ? ('שגיאה: ' + error.message) : 'נשלח קישור כניסה למייל שלך — בדוק את תיבת הדואר.';
+    if (!tz || !pw) { msg.textContent = 'נא להזין ת״ז וסיסמה.'; return; }
+    msg.textContent = 'מתחבר…';
+    if (DEMO) {
+      const users = await window.store.list('users');
+      const u = users.find(x => x.tz === tz && x.password === pw && x.active !== false);
+      if (!u) { msg.textContent = 'ת״ז או סיסמה שגויים.'; return; }
+      msg.textContent = '';
+      await setUser({ id: u.id, name: u.name, role: u.role, tz: u.tz });
+    } else {
+      // Supabase: ת״ז ממופה למייל סינתטי; הסיסמה מאומתת בצד-שרת (hashed)
+      const { error } = await window.sb.auth.signInWithPassword({ email: tz + '@bht.local', password: pw });
+      if (error) { msg.textContent = 'ת״ז או סיסמה שגויים.'; return; }
+      msg.textContent = '';   // onAuthStateChange יטען את הפרופיל
+    }
   }
 
   async function setUser(u) {
