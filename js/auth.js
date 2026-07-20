@@ -46,7 +46,7 @@
       await setUser({ id: u.id, name: u.name, role: u.role, tz: u.tz, perms: u.perms });
     } else {
       // Supabase: ת״ז ממופה למייל סינתטי; הסיסמה מאומתת בצד-שרת (hashed)
-      const { error } = await window.sb.auth.signInWithPassword({ email: tz + '@bht.local', password: pw });
+      const { error } = await window.sb.auth.signInWithPassword({ email: tz + '@bht.co.il', password: pw });
       if (error) { msg.textContent = 'ת״ז או סיסמה שגויים.'; return; }
       msg.textContent = '';   // onAuthStateChange יטען את הפרופיל
     }

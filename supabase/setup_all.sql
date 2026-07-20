@@ -9,7 +9,7 @@
 create table if not exists public.profiles (
   id      uuid primary key references auth.users(id) on delete cascade,
   email   text unique,
-  tz      text unique,           -- ת״ז (כניסה: ת״ז ממופה למייל סינתטי {tz}@bht.local)
+  tz      text unique,           -- ת״ז (כניסה: ת״ז ממופה למייל סינתטי {tz}@bht.co.il)
   name    text not null default '',
   role    text not null default 'צוות',   -- מנהל / מורה / צוות
   perms   text[],                -- מסכים מורשים (null = כל הלא-ניהוליים; אכיפה ב-RLS/צד-שרת)

@@ -20,10 +20,10 @@
 - הדבק והרץ את התוכן של `supabase/policies.sql` (ה-RLS — שומר האבטחה). **חובה!**
 
 ## 4. הגדרת אימות (ת״ז + סיסמה)
-המערכת מתחברת עם **ת״ז + סיסמה** (הת״ז ממופה פנימית למייל סינתטי `{תז}@bht.local`).
+המערכת מתחברת עם **ת״ז + סיסמה** (הת״ז ממופה פנימית למייל סינתטי `{תז}@bht.co.il`).
 - Supabase → Authentication → Providers → הפעל **Email**.
 - **חשוב:** Authentication → Providers → Email → **כבה "Confirm email"** (השדה `Confirm email` = OFF).
-  בלי זה כניסה תיכשל, כי אין תיבת מייל אמיתית ל-`@bht.local`.
+  בלי זה כניסה תיכשל, כי אין תיבת מייל אמיתית ל-`@bht.co.il`.
 
 ## 5. חיבור הקוד לנתונים
 - Supabase → Project Settings → API → העתק את **Project URL** ואת **anon public key**.
@@ -40,7 +40,7 @@
 
 ## הוספת המשתמש הראשון (מנהל)
 1. Supabase → **Authentication → Users → Add user**:
-   - Email: `000000000@bht.local` (הת״ז של המנהל + `@bht.local`).
+   - Email: `000000000@bht.co.il` (הת״ז של המנהל + `@bht.co.il`).
    - Password: בחר סיסמה.
    - סמן **Auto Confirm User**.
 2. Supabase → **Table Editor → `profiles`** → מצא את השורה החדשה → מלא:
