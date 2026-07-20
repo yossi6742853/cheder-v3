@@ -58,6 +58,14 @@
     reading: [{ id: 1, student_id: 1, level: 'שוטף', date: daysAgo(8), note: 'קורא יפה' }],
     writing: [{ id: 1, student_id: 1, level: 'טוב', date: daysAgo(8), note: '' }],
     tuition: [{ id: 1, student_id: 1, month: T().slice(0, 7), amount: 500, status: 'paid' }],
+    forms: [
+      { id: 1, title: 'אישור השתתפות בטיול שנתי', body: 'הורים יקרים, נא לאשר את השתתפות בנכם בטיול השנתי שייערך בעז״ה החודש. נא לחתום למטה.', created_at: daysAgo(2) },
+    ],
+    form_responses: [
+      { id: 1, form_id: 1, student_id: 1, status: 'signed', signer_name: 'משפחת לדוגמה א׳', signed_at: daysAgo(1), token: 'demo1a' },
+      { id: 2, form_id: 1, student_id: 2, status: 'pending', signer_name: '', signed_at: null, token: 'demo2b' },
+      { id: 3, form_id: 1, student_id: 3, status: 'pending', signer_name: '', signed_at: null, token: 'demo3c' },
+    ],
     feedback: [],
     audit_log: [
       { id: 1, action: 'login', detail: 'מנהל המערכת נכנס', created_at: T() + ' 08:12' },

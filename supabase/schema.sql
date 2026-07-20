@@ -147,6 +147,28 @@ create table if not exists public.tuition (
   note       text
 );
 
+-- ===== טפסים וחתימות הורים =====
+create table if not exists public.forms (
+  id         bigint generated always as identity primary key,
+  title      text not null,
+  body       text,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.form_responses (
+  id          bigint generated always as identity primary key,
+  form_id     bigint not null references public.forms(id) on delete cascade,
+  student_id  bigint references public.students(id) on delete set null,
+  status      text not null default 'pending',   -- pending / signed
+  signer_name text,
+  signed_at   date,
+  token       text unique,                        -- קישור אישי לחתימת הורה (sign.html?f=..&t=..)
+  created_at  timestamptz not null default now()
+);
+create index if not exists idx_formresp_form on public.form_responses(form_id);
+create index if not exists idx_formresp_token on public.form_responses(token);
+
 create table if not exists public.feedback (
   id         bigint generated always as identity primary key,
   user_id    uuid references public.profiles(id) on delete set null,

@@ -241,11 +241,31 @@ table.tbl tbody tr:hover{background:var(--bg)}
 .qr-card h3{font-size:1rem; font-weight:800; color:var(--primary-dark); margin-bottom:12px; display:flex; align-items:center; gap:7px}
 .qr-card h3 .bi{color:var(--accent)}
 .qr-grid{display:grid; grid-template-columns:1.3fr 1.3fr .9fr 2fr auto; gap:10px; align-items:center}
-/* בורר תלמיד חכם (כיתה · חיפוש · תלמיד) — משתרע על שורה מלאה בתוך qr-grid/toolbar */
-.stu-pick{grid-column:1 / -1; display:flex; gap:8px; flex-wrap:wrap; align-items:center}
-.stu-pick .pk-class{flex:0 1 140px; min-width:120px}
-.stu-pick .pk-search{flex:2 1 170px}
-.stu-pick .pk-stu{flex:3 1 190px; font-weight:600}
+/* בורר תלמיד חכם (כיתה · חיפוש חי) — משתרע על שורה מלאה בתוך qr-grid/toolbar */
+.stu-pick{grid-column:1 / -1; display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start}
+.stu-pick .pk-class{flex:0 1 150px; min-width:120px}
+.stu-pick .pk-combo{position:relative; flex:3 1 240px}
+.stu-pick .pk-search{width:100%; font-weight:600}
+.pk-results{position:absolute; top:calc(100% + 4px); inset-inline:0; background:var(--card); border:1px solid var(--line);
+  border-radius:10px; max-height:260px; overflow:auto; z-index:60; box-shadow:0 8px 26px rgba(0,0,0,.16)}
+.pk-res-item{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 13px; cursor:pointer; font-size:.93rem}
+.pk-res-item small{color:var(--muted); font-weight:500}
+.pk-res-item:hover, .pk-res-item.active{background:var(--primary); color:#fff}
+.pk-res-item:hover small, .pk-res-item.active small{color:#e8f5ee}
+.pk-empty{padding:11px 13px; color:var(--muted); font-size:.9rem}
+/* טפסים — פס התקדמות חתימות */
+.prog{height:9px; background:var(--line); border-radius:6px; overflow:hidden}
+.prog-bar{height:100%; background:linear-gradient(90deg,var(--primary),var(--primary-dark)); border-radius:6px; transition:width .4s}
+.form-card .card-h-row{align-items:center}
+/* דף חתימת הורים (sign.html) */
+.sign-wrap{min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; background:var(--bg)}
+.sign-card{width:100%; max-width:460px; background:var(--card); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow); padding:26px}
+.sign-logo{width:56px; height:56px; margin:0 auto 8px; border-radius:15px; display:flex; align-items:center; justify-content:center; font-size:1.7rem; color:#fff; background:linear-gradient(135deg,var(--primary),var(--primary-dark))}
+.sign-inst{text-align:center; color:var(--muted); font-weight:700; margin-bottom:14px}
+.sign-card h2{text-align:center; margin:.2rem 0 .6rem}
+.sign-body{color:var(--muted); line-height:1.6; margin-bottom:14px}
+.sign-done{display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; color:var(--primary-dark); padding:12px}
+.sign-done i{font-size:2.4rem}
 .toolbar .stu-pick{grid-column:auto}
 @media (max-width:600px){ .stu-pick{flex-direction:column} .stu-pick>*{flex:1 1 auto; width:100%} }
 .tl-item{display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:11px; padding:11px 14px; margin-bottom:8px; box-shadow:var(--shadow)}

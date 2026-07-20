@@ -16,6 +16,7 @@
     { id: 'medical',       label: 'רפואי',            icon: 'bi-capsule',         group: G2, color: '#d35400' },
     { id: 'conversations', label: 'שיחות',            icon: 'bi-chat-dots',       group: G2, color: '#2980b9' },
     { id: 'meetings',      label: 'אסיפות הורים',     icon: 'bi-people',          group: G2, color: '#7d3c98' },
+    { id: 'forms',         label: 'טפסים וחתימות',    icon: 'bi-file-earmark-check', group: G2, color: '#c0398a' },
     { id: 'calendar',      label: 'לוח שנה',          icon: 'bi-calendar3',       group: G2, color: '#117a65' },
     { id: 'reports',       label: 'דשבורד ודוחות',    icon: 'bi-graph-up-arrow',  group: G3, color: '#34495e' },
     { id: 'tuition',       label: 'שכר לימוד',        icon: 'bi-cash-coin',       group: G3, color: '#229954', adminOnly: true },
