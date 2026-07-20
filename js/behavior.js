@@ -24,25 +24,28 @@
     const [studs, cs, evs] = await Promise.all([students(), cats(), events()]);
     const nameOf = id => { const s = studs.find(x => x.id == id); return s ? s.name : '—'; };
     const catOf = id => { const c = cs.find(x => x.id == id); return c ? c.name : ''; };
-    const stuOpts = studs.map(s => '<option value="' + s.id + '">' + esc(s.name) + '</option>').join('');
     const catOpts = cs.map(c => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('');
+    const pickAdd = await window.cv3Picker.html('q');
+    const pickFilter = await window.cv3Picker.html('f', { placeholder: 'כל התלמידים' });
     page.innerHTML =
       '<div class="page-head"><button class="back" onclick="showPage(\'home\')">→ חזרה לתפריט</button><h2>מעקב התנהגות</h2></div>' +
       '<div class="qr-card"><h3><i class="bi bi-lightning-charge"></i> דיווח מהיר</h3>' +
         '<div class="qr-grid">' +
-          '<select class="inp mb0" id="qStu"><option value="">בחר תלמיד…</option>' + stuOpts + '</select>' +
+          pickAdd +
           '<select class="inp mb0" id="qCat"><option value="">קטגוריה…</option>' + catOpts + '</select>' +
           '<select class="inp mb0" id="qSev"><option>נמוכה</option><option selected>בינונית</option><option>גבוהה</option></select>' +
           '<input class="inp mb0" id="qNote" placeholder="הערה (רשות)">' +
           '<button class="btn-primary sm" id="qSave"><i class="bi bi-plus-lg"></i> דיווח</button>' +
         '</div></div>' +
-      '<div class="toolbar" style="grid-template-columns:1fr auto"><select class="inp mb0" id="fStu"><option value="">כל התלמידים</option>' + stuOpts + '</select><span class="count-line" id="evCount" style="align-self:center"></span></div>' +
+      '<div class="toolbar" style="grid-template-columns:1fr auto">' + pickFilter + '<span class="count-line" id="evCount" style="align-self:center"></span></div>' +
       '<div id="timeline"></div>' +
       '<div id="evEmpty" class="empty-state" hidden><i class="bi bi-clipboard-check"></i><div>אין דיווחים עדיין — השתמש בדיווח המהיר למעלה</div></div>';
 
+    const pick = window.cv3Picker.wire(page, 'q');
+    const fpick = window.cv3Picker.wire(page, 'f', () => draw());
     let list = evs;
     function draw() {
-      const f = page.querySelector('#fStu').value;
+      const f = fpick.value();
       const rows = f ? list.filter(e => String(e.student_id) === f) : list;
       page.querySelector('#timeline').innerHTML = rows.map(e =>
         '<div class="tl-item"><span class="sev-dot ' + sevClass(e.severity) + '"></span>' +
@@ -58,7 +61,7 @@
       }));
     }
     page.querySelector('#qSave').addEventListener('click', async () => {
-      const sid = page.querySelector('#qStu').value, cid = page.querySelector('#qCat').value;
+      const sid = pick.value(), cid = page.querySelector('#qCat').value;
       if (!sid) { window.UI.toast('בחר תלמיד', 'err'); return; }
       const row = { student_id: Number(sid), category_id: cid ? Number(cid) : null, severity: page.querySelector('#qSev').value, event_date: today(), note: page.querySelector('#qNote').value.trim() };
       const r = await addEvent(row); if (!r.ok) { window.UI.toast('שגיאה', 'err'); return; }
@@ -66,7 +69,6 @@
       page.querySelector('#qNote').value = ''; page.querySelector('#qCat').selectedIndex = 0; page.querySelector('#qSev').selectedIndex = 1;
       draw(); window.UI.toast('דווח בהצלחה');
     });
-    page.querySelector('#fStu').addEventListener('change', draw);
     draw();
   }
 
@@ -75,16 +77,17 @@
     return async function (page) {
       const studs = await students();
       const nameOf = id => { const s = studs.find(x => x.id == id); return s ? s.name : '—'; };
-      const stuOpts = studs.map(s => '<option value="' + s.id + '">' + esc(s.name) + '</option>').join('');
+      const pickHtml = await window.cv3Picker.html('l');
       page.innerHTML =
         '<div class="page-head"><button class="back" onclick="showPage(\'home\')">→ חזרה לתפריט</button><h2>' + title + '</h2></div>' +
         '<div class="qr-card"><h3><i class="bi ' + icon + '"></i> רישום חדש</h3><div class="qr-grid">' +
-          '<select class="inp mb0" id="lStu"><option value="">בחר תלמיד…</option>' + stuOpts + '</select>' +
+          pickHtml +
           '<input class="inp mb0" id="lLevel" placeholder="רמה / הישג">' +
           '<input class="inp mb0" id="lNote" placeholder="הערה (רשות)">' +
           '<button class="btn-primary sm" id="lSave"><i class="bi bi-plus-lg"></i> הוסף</button>' +
         '</div></div><div id="logList"></div>' +
         '<div id="logEmpty" class="empty-state" hidden><i class="bi ' + icon + '"></i><div>אין רישומים עדיין</div></div>';
+      const pick = window.cv3Picker.wire(page, 'l');
       let data = await window.store.list(table);
       const _ids = window.cv3Students ? await window.cv3Students.accessibleIds() : null;
       if (_ids) data = data.filter(x => _ids.includes(x.student_id));
@@ -95,7 +98,7 @@
         page.querySelector('#logEmpty').hidden = data.length > 0;
       }
       page.querySelector('#lSave').addEventListener('click', async () => {
-        const sid = page.querySelector('#lStu').value; if (!sid) { window.UI.toast('בחר תלמיד', 'err'); return; }
+        const sid = pick.value(); if (!sid) { window.UI.toast('בחר תלמיד', 'err'); return; }
         const row = { student_id: Number(sid), level: page.querySelector('#lLevel').value.trim(), note: page.querySelector('#lNote').value.trim(), date: today() };
         const r = await window.store.add(table, row);
         data = data.concat([(r.data && r.data[0]) || row]);

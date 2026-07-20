@@ -241,6 +241,13 @@ table.tbl tbody tr:hover{background:var(--bg)}
 .qr-card h3{font-size:1rem; font-weight:800; color:var(--primary-dark); margin-bottom:12px; display:flex; align-items:center; gap:7px}
 .qr-card h3 .bi{color:var(--accent)}
 .qr-grid{display:grid; grid-template-columns:1.3fr 1.3fr .9fr 2fr auto; gap:10px; align-items:center}
+/* בורר תלמיד חכם (כיתה · חיפוש · תלמיד) — משתרע על שורה מלאה בתוך qr-grid/toolbar */
+.stu-pick{grid-column:1 / -1; display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+.stu-pick .pk-class{flex:0 1 140px; min-width:120px}
+.stu-pick .pk-search{flex:2 1 170px}
+.stu-pick .pk-stu{flex:3 1 190px; font-weight:600}
+.toolbar .stu-pick{grid-column:auto}
+@media (max-width:600px){ .stu-pick{flex-direction:column} .stu-pick>*{flex:1 1 auto; width:100%} }
 .tl-item{display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:11px; padding:11px 14px; margin-bottom:8px; box-shadow:var(--shadow)}
 .tl-main{flex:1; font-size:.92rem}
 .tl-note{color:var(--muted)}

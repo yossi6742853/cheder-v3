@@ -21,20 +21,21 @@
     return async function (page) {
       const studs = await students();
       const nameOf = id => { const s = studs.find(x => x.id == id); return s ? s.name : '—'; };
-      const stuOpts = studs.map(s => '<option value="' + s.id + '">' + esc(s.name) + '</option>').join('');
       const rows = await list(cfg.table);
+      const pickHtml = await window.cv3Picker.html(cfg.table);
       const fieldsHtml = cfg.fields.map(f =>
         '<input class="inp mb0' + (f.wide ? ' fld-wide' : '') + '" data-f="' + f.k + '" placeholder="' + esc(f.label) + '"' + (f.type === 'number' ? ' type="number"' : '') + '>').join('');
       page.innerHTML =
         '<div class="page-head"><button class="back" onclick="showPage(\'home\')">→ חזרה לתפריט</button><h2>' + cfg.title + '</h2></div>' +
         (cfg.restricted ? '<div class="demo-note" style="margin:0 2px 12px"><i class="bi bi-shield-lock"></i> מידע רגיש — הגישה מוגבלת לתפקידים מורשים (נאכף ע"י ה-RLS בצד-שרת).</div>' : '') +
-        '<div class="qr-card"><h3><i class="bi ' + cfg.icon + '"></i> רישום חדש</h3><div class="qr-grid" style="grid-template-columns:1.3fr repeat(' + cfg.fields.length + ',1fr) auto">' +
-          '<select class="inp mb0" data-f="student_id"><option value="">בחר תלמיד…</option>' + stuOpts + '</select>' +
+        '<div class="qr-card"><h3><i class="bi ' + cfg.icon + '"></i> רישום חדש</h3><div class="qr-grid" style="grid-template-columns:repeat(' + cfg.fields.length + ',1fr) auto">' +
+          pickHtml +
           fieldsHtml +
           '<button class="btn-primary sm" id="recSave"><i class="bi bi-plus-lg"></i> הוסף</button>' +
         '</div></div>' +
         '<div id="recList"></div>' +
         '<div id="recEmpty" class="empty-state" hidden><i class="bi ' + cfg.icon + '"></i><div>אין רישומים עדיין</div></div>';
+      const pick = window.cv3Picker.wire(page, cfg.table);
       let data = rows;
       function draw() {
         page.querySelector('#recList').innerHTML = data.slice().reverse().map(x =>
@@ -48,7 +49,7 @@
         }));
       }
       page.querySelector('#recSave').addEventListener('click', async () => {
-        const sid = page.querySelector('[data-f="student_id"]').value;
+        const sid = pick.value();
         if (!sid) { window.UI.toast('בחר תלמיד', 'err'); return; }
         const row = { student_id: Number(sid), date: today() };
         cfg.fields.forEach(f => { row[f.k] = page.querySelector('[data-f="' + f.k + '"]').value.trim(); });
@@ -63,13 +64,24 @@
   // ----- נוכחות (P/A/L לכל תלמיד ליום) -----
   async function renderAttendance(page) {
     const studs = await students();
+    const classes = window.cv3Students ? await window.cv3Students.getClasses() : [];
+    const has = new Set(studs.map(s => s.class_id));
+    const clsOpts = classes.filter(c => has.has(c.id)).map(c => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('');
     const state = {};
     page.innerHTML =
       '<div class="page-head"><button class="back" onclick="showPage(\'home\')">→ חזרה לתפריט</button><h2>נוכחות</h2></div>' +
-      '<div class="toolbar" style="grid-template-columns:auto 1fr"><input type="date" class="inp mb0" id="attDate" value="' + today() + '"><span class="count-line" id="attSum" style="align-self:center"></span></div>' +
+      '<div class="toolbar" style="grid-template-columns:auto auto 1fr auto">' +
+        '<input type="date" class="inp mb0" id="attDate" value="' + today() + '">' +
+        '<select class="inp mb0" id="attClass"><option value="">כל הכיתות</option>' + clsOpts + '</select>' +
+        '<input type="search" class="inp mb0" id="attSearch" placeholder="🔍 חיפוש תלמיד…">' +
+        '<span class="count-line" id="attSum" style="align-self:center"></span></div>' +
       '<div class="table-wrap"><table class="tbl"><thead><tr><th>תלמיד</th><th>נוכחות</th></tr></thead><tbody id="attBody"></tbody></table></div>';
+    function visible() {
+      const cid = page.querySelector('#attClass').value, q = (page.querySelector('#attSearch').value || '').trim();
+      return studs.filter(s => (!cid || String(s.class_id) === cid) && (!q || (s.name || '').includes(q)));
+    }
     function draw() {
-      page.querySelector('#attBody').innerHTML = studs.map(s => {
+      page.querySelector('#attBody').innerHTML = visible().map(s => {
         const v = state[s.id] || '';
         const btn = (val, lbl, cls) => '<button class="att-btn ' + cls + (v === val ? ' on' : '') + '" data-sid="' + s.id + '" data-v="' + val + '">' + lbl + '</button>';
         return '<tr><td><span class="ava">' + esc((s.name || '?').slice(0, 2)) + '</span> ' + esc(s.name) + '</td>' +
@@ -94,6 +106,8 @@
       draw();
     }
     page.querySelector('#attDate').addEventListener('change', loadDate);
+    page.querySelector('#attClass').addEventListener('change', draw);
+    page.querySelector('#attSearch').addEventListener('input', draw);
     loadDate();
   }
 
