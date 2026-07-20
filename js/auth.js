@@ -70,10 +70,32 @@
     if (A.currentUser) {
       box.innerHTML = '<span class="ui-name"><i class="bi bi-person-circle"></i> ' +
         (A.currentUser.name || '') + ' · ' + (A.currentUser.role || '') + '</span>' +
+        '<button class="icon-btn" id="pwBtn" title="שינוי סיסמה" aria-label="שינוי סיסמה"><i class="bi bi-key"></i></button>' +
         '<button class="icon-btn" id="logoutBtn" title="יציאה" aria-label="יציאה"><i class="bi bi-box-arrow-right"></i></button>';
+      const pb = $('#pwBtn'); if (pb) pb.addEventListener('click', changeOwnPassword);
       const lb = $('#logoutBtn'); if (lb) lb.addEventListener('click', logout);
       box.hidden = false;
     } else { box.innerHTML = ''; box.hidden = true; }
+  }
+
+  // שינוי סיסמה עצמי — זמין לכל משתמש מחובר (מנהל/מורה/צוות).
+  function changeOwnPassword() {
+    const u = A.currentUser; if (!u) return;
+    window.UI.modal({
+      title: 'שינוי הסיסמה שלי', saveLabel: 'עדכן סיסמה',
+      bodyHTML: '<div class="form-grid">' +
+        '<label class="fld fld-wide"><span>סיסמה חדשה *</span><input class="inp mb0" id="cp_new" type="password" autocomplete="new-password"></label>' +
+        '<label class="fld fld-wide"><span>אימות סיסמה *</span><input class="inp mb0" id="cp_conf" type="password" autocomplete="new-password"></label>' +
+        '</div>',
+      onSave: async (mel) => {
+        const p1 = mel.querySelector('#cp_new').value, p2 = mel.querySelector('#cp_conf').value;
+        if (!p1 || p1.length < 4) { window.UI.toast('סיסמה קצרה מדי (4 תווים לפחות)', 'err'); return false; }
+        if (p1 !== p2) { window.UI.toast('הסיסמאות אינן תואמות', 'err'); return false; }
+        if (DEMO) { await window.store.update('users', u.id, { password: p1 }); }
+        else if (window.sb) { const { error } = await window.sb.auth.updateUser({ password: p1 }); if (error) { window.UI.toast('שגיאה: ' + error.message, 'err'); return false; } }
+        window.UI.toast('הסיסמה עודכנה בהצלחה'); return true;
+      },
+    });
   }
 
   function filterByPermissions() {
@@ -123,7 +145,7 @@
   }
 
   window.Auth = {
-    init: init, logout: logout, get currentUser() { return A.currentUser; }, scopeClasses: function () { return A.scope; },
+    init: init, logout: logout, changePassword: changeOwnPassword, get currentUser() { return A.currentUser; }, scopeClasses: function () { return A.scope; },
     hasPermission: function (m) { const u = A.currentUser; if (!u) return false; return u.role === 'מנהל' || !m.adminOnly; },
     canAccess: function (id) {
       const u = A.currentUser; if (!u) return false;

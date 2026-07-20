@@ -32,7 +32,8 @@
       '<div class="qr-card"><h3><i class="bi bi-lightning-charge"></i> דיווח מהיר</h3>' +
         '<div class="qr-grid">' +
           pickAdd +
-          '<select class="inp mb0" id="qCat"><option value="">קטגוריה…</option>' + catOpts + '</select>' +
+          '<div style="display:flex;gap:6px"><select class="inp mb0" id="qCat" style="flex:1"><option value="">קטגוריה…</option>' + catOpts + '</select>' +
+            '<button class="btn-ghost sm" id="qCatAdd" type="button" title="הוסף קטגוריה"><i class="bi bi-plus-lg"></i></button></div>' +
           '<select class="inp mb0" id="qSev"><option>נמוכה</option><option selected>בינונית</option><option>גבוהה</option></select>' +
           '<input class="inp mb0" id="qNote" placeholder="הערה (רשות)">' +
           '<button class="btn-primary sm" id="qSave"><i class="bi bi-plus-lg"></i> דיווח</button>' +
@@ -43,6 +44,23 @@
 
     const pick = window.cv3Picker.wire(page, 'q');
     const fpick = window.cv3Picker.wire(page, 'f', () => draw());
+    // הוספת קטגוריה מהירה תוך כדי דיווח (נשמרת גם לניהול הקטגוריות)
+    page.querySelector('#qCatAdd').addEventListener('click', () => {
+      window.UI.modal({
+        title: 'קטגוריה חדשה', saveLabel: 'הוסף',
+        bodyHTML: '<div class="form-grid"><label class="fld fld-wide"><span>שם הקטגוריה *</span><input class="inp mb0" id="nc_name" autofocus></label></div>',
+        onSave: async (mel) => {
+          const name = mel.querySelector('#nc_name').value.trim();
+          if (!name) { window.UI.toast('שם חובה', 'err'); return false; }
+          const r = await window.store.add('categories', { name, kind: 'behavior' });
+          const nc = (r.data && r.data[0]) || { id: Date.now(), name, kind: 'behavior' };
+          cs.push(nc);
+          const sel = page.querySelector('#qCat'), o = document.createElement('option');
+          o.value = nc.id; o.textContent = name; sel.appendChild(o); sel.value = String(nc.id);
+          window.UI.toast('קטגוריה נוספה'); return true;
+        },
+      });
+    });
     let list = evs;
     function draw() {
       const f = fpick.value();

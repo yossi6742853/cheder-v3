@@ -8,10 +8,11 @@
   // כל הנתונים (משתמשים/יומן/בקשות/שכר-לימוד) דרך המאגר המרכזי store.js — אין נתונים מקומיים.
 
   async function renderSettings(page) {
-    const [classes, users, access, audit, feedbacks] = await Promise.all([
+    const [classes, users, access, audit, feedbacks, cats] = await Promise.all([
       window.cv3Students ? window.cv3Students.getClasses() : [],
       window.store.list('users'), window.store.list('user_class_access'),
       window.store.list('audit_log'), window.store.list('feedback'),
+      window.store.list('categories'),
     ]);
     const clsName = id => { const c = classes.find(x => x.id == id); return c ? c.name : ''; };
     const userClasses = uid => access.filter(a => a.user_id == uid).map(a => a.class_id);
@@ -19,6 +20,8 @@
       '<div class="page-head"><button class="back" onclick="showPage(\'home\')">→ חזרה לתפריט</button><h2>הגדרות והרשאות</h2></div>' +
       '<div class="qr-card"><h3><i class="bi bi-mortarboard"></i> כיתות</h3><div id="clsList" class="chip-list"></div>' +
         '<div class="qr-grid" style="grid-template-columns:1fr auto;margin-top:10px"><input class="inp mb0" id="newCls" placeholder="שם כיתה חדשה"><button class="btn-primary sm" id="addCls"><i class="bi bi-plus-lg"></i> הוסף</button></div></div>' +
+      '<div class="qr-card"><h3><i class="bi bi-tags"></i> קטגוריות התנהגות</h3><p class="login-hint" style="margin:0 0 8px">הקטגוריות מופיעות בבחירה בעת דיווח התנהגות. ניתן להוסיף, לערוך ולמחוק.</p><div id="catList"></div>' +
+        '<div class="qr-grid" style="grid-template-columns:1fr auto;margin-top:10px"><input class="inp mb0" id="newCat" placeholder="שם קטגוריה חדשה"><button class="btn-primary sm" id="addCat"><i class="bi bi-plus-lg"></i> הוסף</button></div></div>' +
       '<div class="qr-card"><div class="card-h-row"><h3><i class="bi bi-people"></i> צוות והרשאות</h3><button class="btn-primary sm" id="usrAdd"><i class="bi bi-person-plus"></i> משתמש חדש</button></div>' +
         '<div class="table-wrap"><table class="tbl"><thead><tr><th>שם</th><th>ת״ז</th><th>תפקיד</th><th>כיתות</th><th></th></tr></thead><tbody id="usrBody"></tbody></table></div></div>' +
       '<div class="qr-card"><h3><i class="bi bi-clock-history"></i> יומן פעולות</h3><div id="audList"></div></div>' +
@@ -26,6 +29,34 @@
       '<div class="qr-card"><h3><i class="bi bi-info-circle"></i> אודות</h3><ul class="about-list"><li>מערכת מעקב — תלמוד תורה · גרסה 0.2</li><li>ארכיטקטורה: GitHub Pages + Supabase (RLS)</li><li>מוסד: <b id="aboutInst"></b></li></ul></div>';
 
     const drawCls = () => { page.querySelector('#clsList').innerHTML = classes.map(c => '<span class="chip ok">' + esc(c.name) + '</span>').join('') || '<span class="tl-note">אין כיתות</span>'; };
+    function drawCats() {
+      page.querySelector('#catList').innerHTML = cats.length ? cats.map(c =>
+        '<div class="tl-item"><span class="sev-dot mid"></span><div class="tl-main">' + esc(c.name) + '</div>' +
+        '<button class="mini" data-cedit="' + c.id + '" title="עריכה"><i class="bi bi-pencil"></i></button>' +
+        '<button class="mini danger" data-cdel="' + c.id + '" title="מחיקה"><i class="bi bi-trash"></i></button></div>').join('')
+        : '<div class="tl-note" style="padding:8px">אין קטגוריות עדיין</div>';
+      page.querySelectorAll('[data-cedit]').forEach(b => b.addEventListener('click', () => catForm(cats.find(c => c.id == b.dataset.cedit))));
+      page.querySelectorAll('[data-cdel]').forEach(b => b.addEventListener('click', async () => {
+        const c = cats.find(x => x.id == b.dataset.cdel); if (!c) return;
+        if (!(await window.UI.confirm('למחוק את הקטגוריה "' + esc(c.name) + '"? דיווחים קיימים יישמרו.'))) return;
+        await window.store.remove('categories', c.id); const i = cats.indexOf(c); if (i >= 0) cats.splice(i, 1);
+        drawCats(); window.UI.toast('הקטגוריה נמחקה');
+      }));
+    }
+    function catForm(existing) {
+      const c = existing || {};
+      window.UI.modal({
+        title: existing ? 'עריכת קטגוריה' : 'קטגוריה חדשה', saveLabel: 'שמירה',
+        bodyHTML: '<div class="form-grid"><label class="fld fld-wide"><span>שם הקטגוריה *</span><input class="inp mb0" id="cat_name" value="' + esc(c.name) + '"></label></div>',
+        onSave: async (mel) => {
+          const name = mel.querySelector('#cat_name').value.trim();
+          if (!name) { window.UI.toast('שם חובה', 'err'); return false; }
+          if (existing) { await window.store.update('categories', c.id, { name }); c.name = name; }
+          else { const r = await window.store.add('categories', { name, kind: 'behavior' }); cats.push((r.data && r.data[0]) || { id: Date.now(), name, kind: 'behavior' }); }
+          drawCats(); window.UI.toast('נשמר'); return true;
+        },
+      });
+    }
     function drawUsers() {
       page.querySelector('#usrBody').innerHTML = users.map(u => {
         const cls = (u.role === 'מנהל' ? '<span class="tl-note">כל הכיתות</span>' : (userClasses(u.id).map(clsName).filter(Boolean).join(', ') || '—')) +
@@ -55,7 +86,9 @@
           '<div class="form-grid">' +
           '<label class="fld"><span>שם *</span><input class="inp mb0" id="u_name" value="' + esc(u.name) + '"></label>' +
           '<label class="fld"><span>תעודת זהות *</span><input class="inp mb0" id="u_tz" value="' + esc(u.tz) + '"></label>' +
-          '<label class="fld"><span>סיסמה ' + (existing ? '(ריק = ללא שינוי)' : '*') + '</span><input class="inp mb0" id="u_pw" type="text" placeholder="סיסמה"></label>' +
+          '<label class="fld"><span>סיסמה ' + (existing ? '(ניתן לצפות ולערוך)' : '*') + '</span>' +
+            '<div style="display:flex;gap:6px"><input class="inp mb0" id="u_pw" type="password" placeholder="סיסמה" style="flex:1" value="' + esc(existing ? (u.password || '') : '') + '">' +
+            '<button type="button" class="btn-ghost sm" id="u_pw_show" title="הצג/הסתר"><i class="bi bi-eye"></i></button></div></label>' +
           '<label class="fld"><span>תפקיד</span><select class="inp mb0" id="u_role"><option' + (u.role === 'מנהל' ? ' selected' : '') + '>מנהל</option><option' + (u.role === 'מורה' || !u.role ? ' selected' : '') + '>מורה</option><option' + (u.role === 'צוות' ? ' selected' : '') + '>צוות</option></select></label>' +
           '<div class="fld fld-wide"><span>כיתות מורשות</span><div class="cb-grid" id="classGrid">' + (clsBoxes || '<span class="tl-note">אין כיתות — הוסף כיתה קודם</span>') + '</div></div>' +
           '<div class="fld fld-wide"><span>מסכים מורשים <small style="font-weight:400;color:var(--muted)">— מנהל רואה הכל</small></span>' +
@@ -87,6 +120,9 @@
       mm.el.querySelector('#permNone').addEventListener('click', () => pg.querySelectorAll('input').forEach(c => c.checked = false));
       const toggleAdmin = () => { const dis = roleSel.value === 'מנהל'; mm.el.querySelectorAll('#permGrid input, #classGrid input, #permAll, #permNone').forEach(el => { el.disabled = dis; }); };
       roleSel.addEventListener('change', toggleAdmin); toggleAdmin();
+      // הצג/הסתר סיסמה (המנהל רשאי לראות ולערוך את סיסמת המשתמש)
+      const pwInp = mm.el.querySelector('#u_pw'), pwBtn = mm.el.querySelector('#u_pw_show');
+      if (pwBtn) pwBtn.addEventListener('click', () => { const t = pwInp.type === 'password'; pwInp.type = t ? 'text' : 'password'; pwBtn.innerHTML = '<i class="bi bi-eye' + (t ? '-slash' : '') + '"></i>'; });
     }
     page.querySelector('#audList').innerHTML = (audit.length ? audit.slice().reverse() : []).map(a => '<div class="tl-item"><span class="sev-dot lo"></span><div class="tl-main">' + esc(a.detail) + '</div><div class="tl-meta">' + esc(a.created_at) + '</div></div>').join('') || '<div class="tl-note" style="padding:8px">אין פעולות</div>';
     const drawFb = () => { page.querySelector('#fbList').innerHTML = feedbacks.slice().reverse().map(f => '<div class="tl-item"><span class="sev-dot ' + (f.kind === 'bug' ? 'hi' : 'lo') + '"></span><div class="tl-main">' + (f.kind === 'bug' ? 'באג' : 'רעיון') + ' — ' + esc(f.body) + '</div></div>').join(''); };
@@ -97,13 +133,19 @@
       const n = page.querySelector('#newCls').value.trim(); if (!n) return;
       const r = await window.cv3Students.addClass(n); if (r.ok) { classes.push({ id: r.id || Date.now(), name: n }); page.querySelector('#newCls').value = ''; drawCls(); window.UI.toast('כיתה נוספה'); }
     });
+    page.querySelector('#addCat').addEventListener('click', async () => {
+      const n = page.querySelector('#newCat').value.trim(); if (!n) return;
+      const r = await window.store.add('categories', { name: n, kind: 'behavior' });
+      cats.push((r.data && r.data[0]) || { id: Date.now(), name: n, kind: 'behavior' });
+      page.querySelector('#newCat').value = ''; drawCats(); window.UI.toast('קטגוריה נוספה');
+    });
     page.querySelector('#fbSave').addEventListener('click', async () => {
       const body = page.querySelector('#fbBody').value.trim(); if (!body) return;
       const kind = page.querySelector('#fbKind').value;
       const r = await window.store.add('feedback', { kind, body });
       feedbacks.push((r.data && r.data[0]) || { kind, body }); page.querySelector('#fbBody').value = ''; drawFb(); window.UI.toast('נשלח, תודה');
     });
-    drawCls(); drawUsers(); drawFb();
+    drawCls(); drawCats(); drawUsers(); drawFb();
   }
 
   async function renderTuition(page) {
